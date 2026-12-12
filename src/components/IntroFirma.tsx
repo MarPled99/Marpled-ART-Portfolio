@@ -24,6 +24,7 @@ export const IntroFirma: React.FC = () => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const hideTimerRef = useRef<number | null>(null);
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   const cleanup = useCallback(() => {
     if (tlRef.current) {
@@ -50,8 +51,18 @@ export const IntroFirma: React.FC = () => {
     }, 980);
   }, [cleanup]);
 
-  // Cargar los 19 trazos vectoriales en el orden exacto de /assets/identidad/logo-marpledart.svg
+  // En móviles usar revelado GPU directo (60fps sin sobrecargar CPU con 19 clipPaths)
   useEffect(() => {
+    if (!visible || !isMobile) return;
+    const autoEnd = window.setTimeout(() => {
+      finishIntro();
+    }, 1850);
+    return () => window.clearTimeout(autoEnd);
+  }, [visible, isMobile, runKey, finishIntro]);
+
+  // Cargar los 19 trazos vectoriales solo en escritorio
+  useEffect(() => {
+    if (isMobile) return;
     let cancelled = false;
     fetch('/assets/identidad/logo-marpledart.svg')
       .then((res) => res.text())
@@ -87,10 +98,9 @@ export const IntroFirma: React.FC = () => {
     return () => window.removeEventListener(REPLAY_INTRO_EVENT, handleReplay);
   }, [cleanup]);
 
-  // Animación fluida a 60fps con GSAP respetando el orden exacto de los trazos del SVG,
-  // revelando tinta blanca sólida (#F5F2EB) sin contornos vectoriales mediante <clipPath> ligeros
+  // Animación fluida a 60fps con GSAP en escritorio
   useEffect(() => {
-    if (!visible || !logoData || logoData.paths.length === 0) return;
+    if (!visible || isMobile || !logoData || logoData.paths.length === 0) return;
     const svg = svgRef.current;
     if (!svg) return;
 
@@ -163,34 +173,44 @@ export const IntroFirma: React.FC = () => {
       aria-label="Introducción animada del logo MarPled"
     >
       <div className="intro-firma-inner">
-        {logoData && logoData.paths.length > 0 && (
-          <svg
+        {isMobile ? (
+          <img
             key={runKey}
-            ref={svgRef}
-            id="svg-intro"
-            viewBox={logoData.viewBox}
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Logo vectorial MarPled"
-          >
-            <defs>
-              {logoData.paths.map((_, idx) => (
-                <clipPath key={idx} id={`clip-trazo-${runKey}-${idx}`}>
-                  <rect className="stroke-clip-rect" x="0" y="0" width="0" height="0" />
-                </clipPath>
-              ))}
-            </defs>
+            src="/assets/identidad/logo-marpledart.svg"
+            alt="Logo vectorial MarPled"
+            className="intro-mobile-logo"
+          />
+        ) : (
+          logoData &&
+          logoData.paths.length > 0 && (
+            <svg
+              key={runKey}
+              ref={svgRef}
+              id="svg-intro"
+              viewBox={logoData.viewBox}
+              xmlns="http://www.w3.org/2000/svg"
+              aria-label="Logo vectorial MarPled"
+            >
+              <defs>
+                {logoData.paths.map((_, idx) => (
+                  <clipPath key={idx} id={`clip-trazo-${runKey}-${idx}`}>
+                    <rect className="stroke-clip-rect" x="0" y="0" width="0" height="0" />
+                  </clipPath>
+                ))}
+              </defs>
 
-            {/* Trazos oficiales en blanco roto sólido (#F5F2EB) sin contornos, en el orden exacto del SVG */}
-            <g id="grupo-firma" fill="#F5F2EB" stroke="none">
-              {logoData.paths.map((d, idx) => (
-                <path
-                  key={idx}
-                  d={d}
-                  clipPath={`url(#clip-trazo-${runKey}-${idx})`}
-                />
-              ))}
-            </g>
-          </svg>
+              {/* Trazos oficiales en blanco roto sólido (#F5F2EB) sin contornos, en el orden exacto del SVG */}
+              <g id="grupo-firma" fill="#F5F2EB" stroke="none">
+                {logoData.paths.map((d, idx) => (
+                  <path
+                    key={idx}
+                    d={d}
+                    clipPath={`url(#clip-trazo-${runKey}-${idx})`}
+                  />
+                ))}
+              </g>
+            </svg>
+          )
         )}
 
         <span className="intro-firma-subtitle">
