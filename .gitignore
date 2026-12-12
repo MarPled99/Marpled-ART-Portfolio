@@ -1,0 +1,12 @@
+# Dependencias y build
+node_modules/
+dist/
+
+# Variables de entorno locales (no subir a GitHub)
+.env
+.env.local
+.env.*.local
+
+# Editores / SO
+.DS_Store
+Thumbs.db
