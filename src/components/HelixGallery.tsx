@@ -9,14 +9,36 @@ import './HelixGallery.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
+const SPIRAL_THUMB_IDS = new Set([
+  'obra-ats',
+  'obra-paniquiado',
+  'obra-pantalla-arcilla',
+  'obra-lo-que-piensa',
+  'obra-fuerza-2019',
+  'obra-hombre-natura',
+  'obra-rapto-leucipo',
+  'obra-paisaje-pandemico',
+  'obra-testaferro',
+  'obra-aceptacion',
+  'obra-ira',
+  'obra-origen-materno',
+  'obra-privileged-man',
+  'proj-quito-quimera',
+]);
+
+function getSpiralThumb(id: string, fallbackUrl: string): string {
+  return SPIRAL_THUMB_IDS.has(id) ? `/assets/espiral/${id}.jpg` : fallbackUrl;
+}
+
 export const HelixGallery: React.FC = () => {
   const { obras, proyectos } = useSiteData();
   const navigate = useNavigate();
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const cardsRef = useRef<(HTMLElement | null)[]>([]);
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
 
-  // Recopilar obras y proyectos marcados con mostrar_en_espiral = true
+  // Recopilar obras y proyectos marcados con mostrar_en_espiral = true (usando miniaturas ligeras)
   const baseItems: SpiralItem[] = useMemo(() => {
     const spiralObras: SpiralItem[] = obras
       .filter((o) => o.mostrar_en_espiral)
@@ -25,7 +47,7 @@ export const HelixGallery: React.FC = () => {
         type: 'obra',
         title: o.titulo,
         subtitle: `${o.categoria} · ${o.anio}`,
-        image: o.imagen_principal,
+        image: getSpiralThumb(o.id, o.imagen_principal),
         route: `/obras/${o.categoria}?obra=${encodeURIComponent(o.id)}`,
       }));
 
@@ -36,7 +58,7 @@ export const HelixGallery: React.FC = () => {
         type: 'proyecto',
         title: p.titulo,
         subtitle: `Proyecto · ${p.anio}`,
-        image: p.imagenes[0],
+        image: getSpiralThumb(p.id, p.imagenes[0]),
         route: `/proyectos/${p.slug}`,
       }));
 
@@ -47,17 +69,20 @@ export const HelixGallery: React.FC = () => {
         type: 'obra',
         title: o.titulo,
         subtitle: `${o.categoria} · ${o.anio}`,
-        image: o.imagen_principal,
+        image: getSpiralThumb(o.id, o.imagen_principal),
         route: `/obras/${o.categoria}?obra=${encodeURIComponent(o.id)}`,
       }));
     }
     return combined;
   }, [obras, proyectos]);
 
-  // Duplicar instancias para bucle infinito visual sin saltos
+  // En móvil limitar cantidad de tarjetas para mantener 60fps fluidos; en escritorio duplicar para bucle denso
   const duplicatedItems = useMemo(() => {
+    if (isMobileViewport) {
+      return baseItems.slice(0, 12);
+    }
     return [...baseItems, ...baseItems];
-  }, [baseItems]);
+  }, [baseItems, isMobileViewport]);
 
   useEffect(() => {
     const sectionEl = sectionRef.current;
@@ -147,20 +172,25 @@ export const HelixGallery: React.FC = () => {
         const rad = (ang * Math.PI) / 180;
         const face = (Math.cos(rad) + 1) / 2;
 
-        // Profundidad volumétrica: caras frontales nítidas, laterales en perspectiva, traseras tenues y desenfocadas
+        // Profundidad volumétrica: en móvil usar solo transform + opacity (GPU puro 60fps sin filter blur)
         const edgeFade = Math.max(0, 1 - Math.abs(y) / (total * 0.46));
         const opacity = (0.18 + Math.pow(face, 1.35) * 0.82) * Math.min(1, edgeFade * 1.45);
-        const brightness = 0.24 + Math.pow(face, 1.2) * 0.82;
-        const blurPx = face < 0.35 ? (0.35 - face) * 6.5 : 0;
 
         card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotateY(${ang.toFixed(
           2
         )}deg) translateZ(${metrics.R.toFixed(1)}px)`;
         card.style.opacity = opacity.toFixed(3);
-        card.style.filter =
-          blurPx > 0.1
-            ? `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`
-            : `brightness(${brightness.toFixed(3)})`;
+
+        if (window.innerWidth >= 768) {
+          const brightness = 0.24 + Math.pow(face, 1.2) * 0.82;
+          const blurPx = face < 0.35 ? (0.35 - face) * 6.5 : 0;
+          card.style.filter =
+            blurPx > 0.1
+              ? `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`
+              : `brightness(${brightness.toFixed(3)})`;
+        } else {
+          card.style.filter = 'none';
+        }
         card.style.pointerEvents = face > 0.46 && opacity > 0.25 ? 'auto' : 'none';
         card.style.zIndex = String(Math.round(face * 36));
       }
@@ -221,7 +251,12 @@ export const HelixGallery: React.FC = () => {
                   }
                 }}
               >
-                <img src={item.image} alt={item.title} loading="eager" />
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  loading={idx < 8 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
                 <figcaption className="helix-card-caption">
                   <div className="helix-card-title">{item.title}</div>
                   <div className="helix-card-sub">{item.subtitle}</div>
