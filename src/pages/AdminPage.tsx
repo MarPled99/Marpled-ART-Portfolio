@@ -1,0 +1,1405 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Session } from '@supabase/supabase-js';
+import {
+  CheckCircle2,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { ImageSourceField } from '../components/admin/ImageSourceField';
+import { useSiteData } from '../context/SiteDataContext';
+import { buildWhatsAppUrl, formatUsd, isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  CategoriaObra,
+  ConfiguracionSitio,
+  InscripcionTaller,
+  Obra,
+  PedidoObra,
+  Proyecto,
+  ProyectoDisciplina,
+  TallerMediagua,
+} from '../types/database';
+
+type AdminTab =
+  | 'obras'
+  | 'pedidos'
+  | 'talleres'
+  | 'inscripciones'
+  | 'proyectos'
+  | 'configuracion';
+
+const EMPTY_OBRA: Omit<Obra, 'id'> = {
+  titulo: '',
+  categoria: 'pintura',
+  anio: new Date().getFullYear(),
+  tecnica: '',
+  soporte: '',
+  dimensiones: '',
+  serie: '',
+  precio: 200,
+  estado: 'disponible',
+  es_seriada: false,
+  stock: 1,
+  imagen_principal: '',
+  imagenes_detalle: [],
+  mostrar_en_espiral: false,
+  orden: 100,
+};
+
+const EMPTY_TALLER: Omit<TallerMediagua, 'id'> = {
+  titulo: '',
+  descripcion: '',
+  horario: '',
+  fechas: '',
+  modalidad: 'Presencial — Mediagua Studio (Sur de Quito)',
+  precio: 45,
+  cupos_disponibles: 10,
+  imagen: '',
+  brochure_url: '',
+  activo: true,
+};
+
+const EMPTY_PROYECTO: Omit<Proyecto, 'id'> = {
+  slug: '',
+  titulo: '',
+  subtitulo: '',
+  descripcion: '',
+  anio: String(new Date().getFullYear()),
+  imagenes: [],
+  disciplinas: [],
+  mostrar_en_espiral: false,
+  orden: 10,
+};
+
+export const AdminPage: React.FC = () => {
+  const {
+    obras,
+    proyectos,
+    talleres,
+    config,
+    pedidosDemo,
+    inscripcionesDemo,
+    refreshAll,
+    setObrasLocal,
+    setProyectosLocal,
+    setTalleresLocal,
+    setConfigLocal,
+    setPedidosDemo,
+  } = useSiteData();
+
+  const [session, setSession] = useState<Session | null>(null);
+  const [demoUnlocked, setDemoUnlocked] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('obras');
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  // Pedidos e inscripciones desde Supabase (o demo)
+  const [pedidosLive, setPedidosLive] = useState<PedidoObra[]>([]);
+  const [inscripcionesLive, setInscripcionesLive] = useState<InscripcionTaller[]>([]);
+
+  // Formularios
+  const [editingObraId, setEditingObraId] = useState<string | null>(null);
+  const [obraForm, setObraForm] = useState<Omit<Obra, 'id'>>(EMPTY_OBRA);
+  const [obraDetallesText, setObraDetallesText] = useState('');
+
+  const [editingTallerId, setEditingTallerId] = useState<string | null>(null);
+  const [tallerForm, setTallerForm] = useState<Omit<TallerMediagua, 'id'>>(EMPTY_TALLER);
+
+  const [editingProyectoId, setEditingProyectoId] = useState<string | null>(null);
+  const [proyectoForm, setProyectoForm] = useState<Omit<Proyecto, 'id'>>(EMPTY_PROYECTO);
+  const [proyectoImgsText, setProyectoImgsText] = useState('');
+  const [proyectoNewImg, setProyectoNewImg] = useState('');
+  const [proyectoDisciplinas, setProyectoDisciplinas] = useState<ProyectoDisciplina[]>([]);
+
+  const [configForm, setConfigForm] = useState<ConfiguracionSitio>(config);
+  const [audioTracksText, setAudioTracksText] = useState(config.pistas_audio.join('\n'));
+
+  useEffect(() => {
+    setConfigForm(config);
+    setAudioTracksText(config.pistas_audio.join('\n'));
+  }, [config]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const loadAdminRecords = useCallback(async () => {
+    if (!supabase || !session) return;
+    const [pedRes, inscRes] = await Promise.all([
+      supabase.from('pedidos_obras').select('*').order('fecha', { ascending: false }),
+      supabase.from('inscripciones_talleres').select('*').order('fecha', { ascending: false }),
+    ]);
+    if (!pedRes.error && pedRes.data) setPedidosLive(pedRes.data as PedidoObra[]);
+    if (!inscRes.error && inscRes.data) {
+      setInscripcionesLive(inscRes.data as InscripcionTaller[]);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    if (session) {
+      void loadAdminRecords();
+    }
+  }, [session, loadAdminRecords]);
+
+  const pedidos = isSupabaseConfigured ? pedidosLive : pedidosDemo;
+  const inscripciones = isSupabaseConfigured ? inscripcionesLive : inscripcionesDemo;
+
+  const notify = (msg: string) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(null), 4500);
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setAuthLoading(true);
+    setAuthError(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setAuthError(error.message);
+    }
+    setAuthLoading(false);
+  };
+
+  const handleLogout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setDemoUnlocked(false);
+  };
+
+  // --- CRUD OBRAS ---
+  const handleSaveObra = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const detalles = obraDetallesText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload: Omit<Obra, 'id'> = {
+      ...obraForm,
+      imagenes_detalle: detalles,
+      stock: obraForm.es_seriada ? Math.max(0, Number(obraForm.stock)) : obraForm.estado === 'vendido' ? 0 : 1,
+    };
+
+    if (supabase) {
+      const { error } = editingObraId
+        ? await supabase.from('obras').update(payload).eq('id', editingObraId)
+        : await supabase.from('obras').insert(payload);
+      if (error) {
+        notify(`Error al guardar obra: ${error.message}`);
+        return;
+      }
+      await refreshAll();
+    } else {
+      if (editingObraId) {
+        setObrasLocal((prev) =>
+          prev.map((o) => (o.id === editingObraId ? { ...payload, id: editingObraId } : o))
+        );
+      } else {
+        setObrasLocal((prev) => [{ ...payload, id: `obra-${Date.now()}` }, ...prev]);
+      }
+    }
+
+    setEditingObraId(null);
+    setObraForm(EMPTY_OBRA);
+    setObraDetallesText('');
+    notify('Obra guardada correctamente.');
+  };
+
+  const handleDeleteObra = async (id: string) => {
+    if (!window.confirm('¿Eliminar esta obra del catálogo?')) return;
+    if (supabase) {
+      const { error } = await supabase.from('obras').delete().eq('id', id);
+      if (error) return notify(`Error: ${error.message}`);
+      await refreshAll();
+    } else {
+      setObrasLocal((prev) => prev.filter((o) => o.id !== id));
+    }
+    notify('Obra eliminada.');
+  };
+
+  const handleQuickToggleEstado = async (obra: Obra) => {
+    const nextEstado = obra.estado === 'disponible' ? 'vendido' : 'disponible';
+    const nextStock = nextEstado === 'vendido' ? 0 : Math.max(1, obra.stock);
+    if (supabase) {
+      const { error } = await supabase
+        .from('obras')
+        .update({ estado: nextEstado, stock: nextStock })
+        .eq('id', obra.id);
+      if (error) return notify(`Error: ${error.message}`);
+      await refreshAll();
+    } else {
+      setObrasLocal((prev) =>
+        prev.map((o) =>
+          o.id === obra.id ? { ...o, estado: nextEstado, stock: nextStock } : o
+        )
+      );
+    }
+    notify(`Obra "${obra.titulo}" marcada como ${nextEstado}.`);
+  };
+
+  // --- CONFIRMAR VENTA (A4) ---
+  const handleConfirmarVenta = async (pedido: PedidoObra) => {
+    if (
+      !window.confirm(
+        `¿Confirmar venta de "${pedido.obra_titulo}" (Cantidad: ${pedido.cantidad})? Esto descontará el stock automáticamente.`
+      )
+    ) {
+      return;
+    }
+
+    if (supabase) {
+      const { error } = await supabase.rpc('confirmar_venta_obra', {
+        p_pedido_id: pedido.id,
+      });
+      if (error) {
+        notify(`Error al confirmar venta: ${error.message}`);
+        return;
+      }
+      await Promise.all([refreshAll(), loadAdminRecords()]);
+    } else {
+      setPedidosDemo((prev) =>
+        prev.map((p) =>
+          p.id === pedido.id ? { ...p, estado_pedido: 'confirmado' } : p
+        )
+      );
+      if (pedido.obra_id) {
+        setObrasLocal((prev) =>
+          prev.map((o) => {
+            if (o.id !== pedido.obra_id) return o;
+            const nuevoStock = Math.max(0, o.stock - pedido.cantidad);
+            return {
+              ...o,
+              stock: nuevoStock,
+              estado: !o.es_seriada || nuevoStock <= 0 ? 'vendido' : o.estado,
+            };
+          })
+        );
+      }
+    }
+    notify('Venta confirmada y stock actualizado correctamente.');
+  };
+
+  // --- CRUD TALLERES ---
+  const handleSaveTaller = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (supabase) {
+      const { error } = editingTallerId
+        ? await supabase
+            .from('talleres_mediagua')
+            .update(tallerForm)
+            .eq('id', editingTallerId)
+        : await supabase.from('talleres_mediagua').insert(tallerForm);
+      if (error) return notify(`Error: ${error.message}`);
+      await refreshAll();
+    } else {
+      if (editingTallerId) {
+        setTalleresLocal((prev) =>
+          prev.map((t) =>
+            t.id === editingTallerId ? { ...tallerForm, id: editingTallerId } : t
+          )
+        );
+      } else {
+        setTalleresLocal((prev) => [{ ...tallerForm, id: `taller-${Date.now()}` }, ...prev]);
+      }
+    }
+    setEditingTallerId(null);
+    setTallerForm(EMPTY_TALLER);
+    notify('Taller guardado correctamente.');
+  };
+
+  // --- CRUD PROYECTOS ---
+  const handleSaveProyecto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const imgs = proyectoImgsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const cleanedDisciplinas = proyectoDisciplinas
+      .filter((d) => d.nombre.trim())
+      .map((d) => ({
+        slug:
+          d.slug.trim() ||
+          d.nombre
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-'),
+        nombre: d.nombre.trim(),
+        descripcion: d.descripcion.trim(),
+        imagenes: d.imagenes.map((u) => u.trim()).filter(Boolean),
+      }));
+    const payload: Omit<Proyecto, 'id'> = {
+      ...proyectoForm,
+      imagenes: imgs,
+      disciplinas: cleanedDisciplinas,
+    };
+
+    if (supabase) {
+      const { error } = editingProyectoId
+        ? await supabase.from('proyectos').update(payload).eq('id', editingProyectoId)
+        : await supabase.from('proyectos').insert(payload);
+      if (error) return notify(`Error: ${error.message}`);
+      await refreshAll();
+    } else {
+      if (editingProyectoId) {
+        setProyectosLocal((prev) =>
+          prev.map((p) =>
+            p.id === editingProyectoId ? { ...payload, id: editingProyectoId } : p
+          )
+        );
+      } else {
+        setProyectosLocal((prev) => [{ ...payload, id: `proj-${Date.now()}` }, ...prev]);
+      }
+    }
+    setEditingProyectoId(null);
+    setProyectoForm(EMPTY_PROYECTO);
+    setProyectoImgsText('');
+    setProyectoDisciplinas([]);
+    notify('Proyecto guardado correctamente.');
+  };
+
+  // --- GUARDAR CONFIGURACIÓN ---
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pistas = audioTracksText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload: ConfiguracionSitio = { ...configForm, pistas_audio: pistas };
+
+    if (supabase) {
+      const { error } = await supabase
+        .from('configuracion_sitio')
+        .upsert(payload, { onConflict: 'id' });
+      if (error) return notify(`Error: ${error.message}`);
+      await refreshAll();
+    } else {
+      setConfigLocal(payload);
+    }
+    notify('Configuración del sitio actualizada.');
+  };
+
+  // Pantalla de acceso protegido
+  const isAuthenticated = isSupabaseConfigured ? Boolean(session) : demoUnlocked;
+
+  if (!isAuthenticated) {
+    return (
+      <main className="page-shell">
+        <div className="container" style={{ maxWidth: 460 }}>
+          <div className="modal-card" style={{ margin: '2rem auto' }}>
+            <span className="eyebrow">
+              <ShieldCheck size={14} /> Panel de Administración
+            </span>
+            <h1 style={{ fontSize: '1.8rem', fontWeight: 400, marginTop: '0.4rem' }}>
+              Acceso MarPled / Admin
+            </h1>
+
+            {isSupabaseConfigured ? (
+              <form onSubmit={handleLogin} style={{ marginTop: '1.5rem' }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="admin-email">
+                    Correo administrador
+                  </label>
+                  <input
+                    id="admin-email"
+                    type="email"
+                    className="form-input"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="mpilaguano99@gmail.com"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="admin-pass">
+                    Contraseña
+                  </label>
+                  <input
+                    id="admin-pass"
+                    type="password"
+                    className="form-input"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                {authError && (
+                  <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                    {authError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={authLoading}
+                >
+                  {authLoading ? 'Ingresando...' : 'Iniciar sesión con Supabase'}
+                </button>
+              </form>
+            ) : (
+              <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', lineHeight: 1.65 }}>
+                  Aún no se detectaron variables <code>VITE_SUPABASE_URL</code> y{' '}
+                  <code>VITE_SUPABASE_ANON_KEY</code> en tu archivo <code>.env</code>. Puedes
+                  explorar el panel completo en modo demo local o conectar tu proyecto de Supabase
+                  siguiendo el archivo <code>README.md</code>.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setDemoUnlocked(true)}
+                >
+                  Entrar en modo vista previa local
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="page-shell">
+      <div className="container">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem',
+            marginBottom: '2rem',
+          }}
+        >
+          <div>
+            <span className="eyebrow">
+              {isSupabaseConfigured ? 'Conectado a Supabase' : 'Modo Demo Local'}
+            </span>
+            <h1 className="section-title" style={{ fontSize: 'clamp(1.7rem, 3vw, 2.4rem)', marginTop: '0.3rem' }}>
+              Panel de Gestión — MarPled &amp; Mediagua
+            </h1>
+          </div>
+          <div style={{ display: 'flex', gap: '0.6rem' }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                void refreshAll();
+                void loadAdminRecords();
+              }}
+            >
+              <RefreshCw size={15} /> Recargar
+            </button>
+            <button type="button" className="btn btn-outline" onClick={handleLogout}>
+              <LogOut size={15} /> Salir
+            </button>
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.55rem',
+              padding: '0.85rem 1.15rem',
+              borderRadius: 'var(--radius-sm)',
+              background: 'rgba(15, 61, 62, 0.5)',
+              border: '1px solid var(--border-petrol)',
+              marginBottom: '1.5rem',
+              fontSize: '0.9rem',
+            }}
+          >
+            <CheckCircle2 size={18} color="#2ea399" /> {statusMsg}
+          </div>
+        )}
+
+        {/* Pestañas */}
+        <nav className="filter-bar" aria-label="Secciones de administración">
+          {(
+            [
+              ['obras', `Obras (${obras.length})`],
+              ['pedidos', `Pedidos (${pedidos.length})`],
+              ['talleres', `Talleres (${talleres.length})`],
+              ['inscripciones', `Inscripciones (${inscripciones.length})`],
+              ['proyectos', `Proyectos (${proyectos.length})`],
+              ['configuracion', 'Configuración & Audio'],
+            ] as [AdminTab, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`filter-pill ${activeTab === key ? 'active' : ''}`}
+              onClick={() => setActiveTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {/* TAB 1: OBRAS */}
+        {activeTab === 'obras' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.3fr)', gap: '2rem' }} className="admin-grid">
+            <form
+              onSubmit={handleSaveObra}
+              style={{
+                padding: '1.5rem',
+                borderRadius: 'var(--radius-md)',
+                background: 'rgba(12, 18, 18, 0.88)',
+                border: '1px solid var(--border-petrol)',
+              }}
+            >
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 500, marginBottom: '1rem' }}>
+                {editingObraId ? 'Editar Obra' : 'Nueva Obra'}
+              </h2>
+
+              <div className="form-group">
+                <label className="form-label">Título *</label>
+                <input
+                  className="form-input"
+                  required
+                  value={obraForm.titulo}
+                  onChange={(e) => setObraForm({ ...obraForm, titulo: e.target.value })}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Categoría</label>
+                  <select
+                    className="form-select"
+                    value={obraForm.categoria}
+                    onChange={(e) => {
+                      const nextCat = e.target.value as CategoriaObra;
+                      setObraForm({
+                        ...obraForm,
+                        categoria: nextCat,
+                        es_seriada:
+                          !editingObraId && (nextCat === 'grabado' || nextCat === 'prints')
+                            ? true
+                            : obraForm.es_seriada,
+                      });
+                    }}
+                  >
+                    <option value="pintura">Pintura</option>
+                    <option value="dibujo">Dibujo</option>
+                    <option value="grabado">Grabado</option>
+                    <option value="prints">Prints</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Año</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={obraForm.anio}
+                    onChange={(e) => setObraForm({ ...obraForm, anio: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Técnica</label>
+                  <input
+                    className="form-input"
+                    value={obraForm.tecnica}
+                    onChange={(e) => setObraForm({ ...obraForm, tecnica: e.target.value })}
+                    placeholder="Óleo, xilografía..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Soporte</label>
+                  <input
+                    className="form-input"
+                    value={obraForm.soporte}
+                    onChange={(e) => setObraForm({ ...obraForm, soporte: e.target.value })}
+                    placeholder="Lienzo, papel algodón..."
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Dimensiones</label>
+                  <input
+                    className="form-input"
+                    value={obraForm.dimensiones}
+                    onChange={(e) => setObraForm({ ...obraForm, dimensiones: e.target.value })}
+                    placeholder="60 × 80 cm"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Precio (USD)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={obraForm.precio ?? ''}
+                    onChange={(e) =>
+                      setObraForm({
+                        ...obraForm,
+                        precio: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    placeholder="Vacío = Consultar"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Estado</label>
+                  <select
+                    className="form-select"
+                    value={obraForm.estado}
+                    onChange={(e) =>
+                      setObraForm({
+                        ...obraForm,
+                        estado: e.target.value as 'disponible' | 'vendido',
+                      })
+                    }
+                  >
+                    <option value="disponible">Disponible</option>
+                    <option value="vendido">Vendido</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Stock</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="form-input"
+                    value={obraForm.stock}
+                    onChange={(e) => setObraForm({ ...obraForm, stock: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '1rem', fontSize: '0.86rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={obraForm.es_seriada}
+                    onChange={(e) => setObraForm({ ...obraForm, es_seriada: e.target.checked })}
+                  />
+                  Edición seriada
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={obraForm.mostrar_en_espiral}
+                    onChange={(e) =>
+                      setObraForm({ ...obraForm, mostrar_en_espiral: e.target.checked })
+                    }
+                  />
+                  Mostrar en Espiral 3D
+                </label>
+              </div>
+
+              <ImageSourceField
+                label="Imagen Principal *"
+                value={obraForm.imagen_principal}
+                onChange={(url) => setObraForm({ ...obraForm, imagen_principal: url })}
+                folder="obras"
+              />
+
+              <div className="form-group">
+                <label className="form-label">Imágenes de detalle (una ruta/URL por línea)</label>
+                <textarea
+                  rows={2}
+                  className="form-textarea"
+                  value={obraDetallesText}
+                  onChange={(e) => setObraDetallesText(e.target.value)}
+                  placeholder="/assets/obras-disponibles/..."
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.65rem' }}>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                  <Save size={16} /> {editingObraId ? 'Actualizar Obra' : 'Crear Obra'}
+                </button>
+                {editingObraId && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setEditingObraId(null);
+                      setObraForm(EMPTY_OBRA);
+                      setObraDetallesText('');
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {/* Listado de obras */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {obras.map((o) => (
+                <div
+                  key={o.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '1rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(12, 18, 18, 0.8)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <img
+                    src={o.imagen_principal}
+                    alt={o.titulo}
+                    style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 6 }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {o.titulo}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                      {o.categoria} · {formatUsd(o.precio)} · Stock: {o.stock}
+                      {o.mostrar_en_espiral ? ' · ★ Espiral' : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`badge ${
+                      o.estado === 'disponible' ? 'badge-disponible' : 'badge-vendido'
+                    }`}
+                    onClick={() => handleQuickToggleEstado(o)}
+                    title="Clic para alternar Disponible / Vendido"
+                  >
+                    {o.estado}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setEditingObraId(o.id);
+                      const { id: _id, ...rest } = o;
+                      setObraForm(rest);
+                      setObraDetallesText((o.imagenes_detalle || []).join('\n'));
+                    }}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => handleDeleteObra(o.id)}
+                    aria-label="Eliminar obra"
+                  >
+                    <Trash2 size={16} color="#f87171" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: PEDIDOS_OBRAS CON BOTÓN CONFIRMAR VENTA */}
+        {activeTab === 'pedidos' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {pedidos.length === 0 ? (
+              <p style={{ color: 'var(--ink-secondary)' }}>
+                Aún no hay pedidos registrados. Cuando un visitante envíe el formulario de compra en
+                el catálogo, aparecerá aquí como "pendiente".
+              </p>
+            ) : (
+              pedidos.map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    padding: '1.2rem 1.4rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(12, 18, 18, 0.85)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <span
+                        className={`badge ${
+                          p.estado_pedido === 'confirmado'
+                            ? 'badge-disponible'
+                            : p.estado_pedido === 'pendiente'
+                            ? 'badge-pendiente'
+                            : 'badge-vendido'
+                        }`}
+                      >
+                        {p.estado_pedido}
+                      </span>
+                      <strong>{p.obra_titulo}</strong>
+                      <span style={{ fontSize: '0.84rem', color: '#9be8e0' }}>
+                        × {p.cantidad}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: '0.4rem' }}>
+                      Cliente: <strong>{p.nombre_cliente}</strong> · {p.contacto_cliente} · {p.ciudad}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: '0.2rem' }}>
+                      {new Date(p.fecha).toLocaleString('es-EC')}
+                    </div>
+                  </div>
+
+                  {p.estado_pedido === 'pendiente' && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => handleConfirmarVenta(p)}
+                    >
+                      <CheckCircle2 size={16} /> Confirmar venta
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: TALLERES */}
+        {activeTab === 'talleres' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: '2rem' }} className="admin-grid">
+            <form
+              onSubmit={handleSaveTaller}
+              style={{
+                padding: '1.5rem',
+                borderRadius: 'var(--radius-md)',
+                background: 'rgba(12, 18, 18, 0.88)',
+                border: '1px solid var(--border-petrol)',
+              }}
+            >
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 500, marginBottom: '1rem' }}>
+                {editingTallerId ? 'Editar Taller' : 'Nuevo Taller — Mediagua Studio'}
+              </h2>
+              <div className="form-group">
+                <label className="form-label">Título *</label>
+                <input
+                  className="form-input"
+                  required
+                  value={tallerForm.titulo}
+                  onChange={(e) => setTallerForm({ ...tallerForm, titulo: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Descripción</label>
+                <textarea
+                  rows={3}
+                  className="form-textarea"
+                  value={tallerForm.descripcion}
+                  onChange={(e) => setTallerForm({ ...tallerForm, descripcion: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Horario</label>
+                  <input
+                    className="form-input"
+                    value={tallerForm.horario}
+                    onChange={(e) => setTallerForm({ ...tallerForm, horario: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Fechas</label>
+                  <input
+                    className="form-input"
+                    value={tallerForm.fechas}
+                    onChange={(e) => setTallerForm({ ...tallerForm, fechas: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Precio (USD)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={tallerForm.precio ?? ''}
+                    onChange={(e) =>
+                      setTallerForm({
+                        ...tallerForm,
+                        precio: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Cupos disponibles</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={tallerForm.cupos_disponibles}
+                    onChange={(e) =>
+                      setTallerForm({ ...tallerForm, cupos_disponibles: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+
+              <ImageSourceField
+                label="Imagen del Taller"
+                value={tallerForm.imagen}
+                onChange={(url) => setTallerForm({ ...tallerForm, imagen: url })}
+                folder="talleres"
+              />
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', fontSize: '0.86rem' }}>
+                <input
+                  type="checkbox"
+                  checked={tallerForm.activo}
+                  onChange={(e) => setTallerForm({ ...tallerForm, activo: e.target.checked })}
+                />
+                Taller activo y visible en Mediagua Studio
+              </label>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                <Save size={16} /> Guardar Taller
+              </button>
+            </form>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {talleres.map((t) => (
+                <div
+                  key={t.id}
+                  style={{
+                    padding: '1rem 1.2rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(12, 18, 18, 0.85)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '1rem',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{t.titulo}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                      {formatUsd(t.precio)} · {t.cupos_disponibles} cupos · {t.horario}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setEditingTallerId(t.id);
+                      const { id: _id, ...rest } = t;
+                      setTallerForm(rest);
+                    }}
+                  >
+                    Editar
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: INSCRIPCIONES */}
+        {activeTab === 'inscripciones' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {inscripciones.length === 0 ? (
+              <p style={{ color: 'var(--ink-secondary)' }}>
+                Aún no hay inscripciones registradas en Mediagua Studio.
+              </p>
+            ) : (
+              inscripciones.map((i) => (
+                <div
+                  key={i.id}
+                  style={{
+                    padding: '1.15rem 1.35rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(12, 18, 18, 0.85)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '1rem',
+                  }}
+                >
+                  <div>
+                    <strong>{i.nombre_estudiante}</strong>{' '}
+                    <span style={{ color: 'var(--ink-muted)', fontSize: '0.84rem' }}>
+                      ({i.edad ? `${i.edad} años` : 'Edad N/A'})
+                    </span>
+                    <div style={{ fontSize: '0.86rem', color: '#9be8e0', marginTop: '0.2rem' }}>
+                      {i.taller_titulo}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
+                      Tel: {i.telefono} · Correo: {i.correo}
+                    </div>
+                  </div>
+                  <a
+                    href={buildWhatsAppUrl(
+                      i.telefono,
+                      `Hola ${i.nombre_estudiante}, te escribimos desde Mediagua Studio para confirmar tu inscripción al taller "${i.taller_titulo}".`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-outline"
+                  >
+                    Contactar por WhatsApp
+                  </a>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: PROYECTOS */}
+        {activeTab === 'proyectos' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)', gap: '2rem' }} className="admin-grid">
+            <form
+              onSubmit={handleSaveProyecto}
+              style={{
+                padding: '1.5rem',
+                borderRadius: 'var(--radius-md)',
+                background: 'rgba(12, 18, 18, 0.88)',
+                border: '1px solid var(--border-petrol)',
+              }}
+            >
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 500, marginBottom: '1rem' }}>
+                {editingProyectoId ? 'Editar Proyecto' : 'Nuevo Proyecto Curatorial'}
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Título *</label>
+                  <input
+                    className="form-input"
+                    required
+                    value={proyectoForm.titulo}
+                    onChange={(e) => setProyectoForm({ ...proyectoForm, titulo: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Slug (URL) *</label>
+                  <input
+                    className="form-input"
+                    required
+                    value={proyectoForm.slug}
+                    onChange={(e) => setProyectoForm({ ...proyectoForm, slug: e.target.value })}
+                    placeholder="quito-quimera"
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Subtítulo</label>
+                <input
+                  className="form-input"
+                  value={proyectoForm.subtitulo}
+                  onChange={(e) => setProyectoForm({ ...proyectoForm, subtitulo: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Descripción curatorial</label>
+                <textarea
+                  rows={4}
+                  className="form-textarea"
+                  value={proyectoForm.descripcion}
+                  onChange={(e) => setProyectoForm({ ...proyectoForm, descripcion: e.target.value })}
+                />
+              </div>
+
+              <ImageSourceField
+                label="Añadir imagen a la galería"
+                value={proyectoNewImg}
+                onChange={(url) => setProyectoNewImg(url)}
+                folder="proyectos"
+              />
+              {proyectoNewImg && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ marginBottom: '1rem' }}
+                  onClick={() => {
+                    setProyectoImgsText((prev) =>
+                      prev ? `${prev}\n${proyectoNewImg}` : proyectoNewImg
+                    );
+                    setProyectoNewImg('');
+                  }}
+                >
+                  <Plus size={14} /> Agregar esta imagen a la lista
+                </button>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">
+                  Imágenes de fondo alternantes / cabecera (una por línea)
+                </label>
+                <textarea
+                  rows={4}
+                  className="form-textarea"
+                  value={proyectoImgsText}
+                  onChange={(e) => setProyectoImgsText(e.target.value)}
+                />
+              </div>
+
+              {/* Editor de subcarpetas por disciplina (Grabado, Cerámica, Intervenciones, etc.) */}
+              <div
+                style={{
+                  marginBottom: '1.25rem',
+                  padding: '1rem',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'rgba(15, 61, 62, 0.18)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '0.75rem',
+                  }}
+                >
+                  <span className="form-label" style={{ marginBottom: 0 }}>
+                    Subcarpetas por Disciplina ({proyectoDisciplinas.length})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '0.28rem 0.7rem', fontSize: '0.74rem' }}
+                    onClick={() =>
+                      setProyectoDisciplinas((prev) => [
+                        ...prev,
+                        { slug: '', nombre: '', descripcion: '', imagenes: [] },
+                      ])
+                    }
+                  >
+                    <Plus size={13} /> Añadir disciplina
+                  </button>
+                </div>
+
+                {proyectoDisciplinas.map((disc, dIdx) => (
+                  <div
+                    key={dIdx}
+                    style={{
+                      padding: '0.85rem',
+                      marginBottom: '0.75rem',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'rgba(6, 10, 10, 0.65)',
+                      border: '1px solid rgba(245, 242, 235, 0.1)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                      <input
+                        className="form-input"
+                        placeholder="Nombre (ej. Grabado, Cerámica...)"
+                        value={disc.nombre}
+                        onChange={(e) =>
+                          setProyectoDisciplinas((prev) =>
+                            prev.map((item, i) =>
+                              i === dIdx ? { ...item, nombre: e.target.value } : item
+                            )
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() =>
+                          setProyectoDisciplinas((prev) => prev.filter((_, i) => i !== dIdx))
+                        }
+                        aria-label="Eliminar disciplina"
+                      >
+                        <Trash2 size={15} color="#f87171" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      className="form-textarea"
+                      placeholder="Texto descriptivo de esta disciplina"
+                      value={disc.descripcion}
+                      style={{ marginBottom: '0.5rem' }}
+                      onChange={(e) =>
+                        setProyectoDisciplinas((prev) =>
+                          prev.map((item, i) =>
+                            i === dIdx ? { ...item, descripcion: e.target.value } : item
+                          )
+                        )
+                      }
+                    />
+                    <textarea
+                      rows={3}
+                      className="form-textarea"
+                      placeholder="Rutas/URLs de imágenes de esta disciplina (una por línea)"
+                      value={disc.imagenes.join('\n')}
+                      onChange={(e) =>
+                        setProyectoDisciplinas((prev) =>
+                          prev.map((item, i) =>
+                            i === dIdx
+                              ? { ...item, imagenes: e.target.value.split('\n') }
+                              : item
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                <Save size={16} /> Guardar Proyecto
+              </button>
+            </form>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {proyectos.map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    padding: '1rem 1.2rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(12, 18, 18, 0.85)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <div>
+                    <strong>{p.titulo}</strong>{' '}
+                    <span style={{ color: 'var(--ink-muted)', fontSize: '0.82rem' }}>
+                      /{p.slug} · {p.imagenes.length} imágenes
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setEditingProyectoId(p.id);
+                      const { id: _id, ...rest } = p;
+                      setProyectoForm(rest);
+                      setProyectoImgsText((p.imagenes || []).join('\n'));
+                      setProyectoDisciplinas(p.disciplinas ? [...p.disciplinas] : []);
+                    }}
+                  >
+                    Editar
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: CONFIGURACIÓN DEL SITIO */}
+        {activeTab === 'configuracion' && (
+          <form
+            onSubmit={handleSaveConfig}
+            style={{
+              maxWidth: 780,
+              padding: '1.75rem',
+              borderRadius: 'var(--radius-lg)',
+              background: 'rgba(12, 18, 18, 0.88)',
+              border: '1px solid var(--border-petrol)',
+            }}
+          >
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 500, marginBottom: '1.25rem' }}>
+              Textos Editoriales, Contacto y Audio
+            </h2>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="form-group">
+                <label className="form-label">Correo de contacto</label>
+                <input
+                  className="form-input"
+                  value={configForm.email_contacto}
+                  onChange={(e) =>
+                    setConfigForm({ ...configForm, email_contacto: e.target.value })
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">WhatsApp</label>
+                <input
+                  className="form-input"
+                  value={configForm.whatsapp_numero}
+                  onChange={(e) =>
+                    setConfigForm({ ...configForm, whatsapp_numero: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">
+                Pistas de audio .mp3 para botón MÚSICA (una ruta por línea)
+              </label>
+              <textarea
+                rows={3}
+                className="form-textarea"
+                value={audioTracksText}
+                onChange={(e) => setAudioTracksText(e.target.value)}
+                placeholder="/assets/audio/improvisacion-01.mp3"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Statement Artístico</label>
+              <textarea
+                rows={7}
+                className="form-textarea"
+                value={configForm.statement_texto}
+                onChange={(e) =>
+                  setConfigForm({ ...configForm, statement_texto: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Biografía</label>
+              <textarea
+                rows={7}
+                className="form-textarea"
+                value={configForm.biografia_texto}
+                onChange={(e) =>
+                  setConfigForm({ ...configForm, biografia_texto: e.target.value })
+                }
+              />
+            </div>
+
+            <button type="submit" className="btn btn-primary">
+              <Save size={16} /> Guardar Configuración
+            </button>
+          </form>
+        )}
+      </div>
+
+      <style>{`
+        @media (max-width: 960px) {
+          .admin-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
+    </main>
+  );
+};

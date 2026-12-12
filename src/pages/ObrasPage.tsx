@@ -1,0 +1,581 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Minus,
+  Plus,
+  RefreshCw,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import { useSiteData } from '../context/SiteDataContext';
+import { buildWhatsAppUrl, formatUsd } from '../lib/supabase';
+import { fetchObrasFromSupabase } from '../services/supabaseService';
+import { CategoriaObra, Obra } from '../types/database';
+import './ObrasPage.css';
+
+const CATEGORY_LABELS: Record<'todas' | CategoriaObra, string> = {
+  todas: 'Todas las Obras',
+  dibujo: 'Dibujo',
+  pintura: 'Pintura',
+  grabado: 'Grabado',
+  prints: 'Prints',
+};
+
+export const ObrasPage: React.FC = () => {
+  const { categoria } = useParams<{ categoria?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { obras, config, registrarPedido } = useSiteData();
+
+  const activeCategory: 'todas' | CategoriaObra =
+    categoria === 'dibujo' ||
+    categoria === 'pintura' ||
+    categoria === 'grabado' ||
+    categoria === 'prints'
+      ? categoria
+      : 'todas';
+
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [filteredObras, setFilteredObras] = useState<Obra[]>(obras);
+  const [loadingObras, setLoadingObras] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [selectedObra, setSelectedObra] = useState<Obra | null>(null);
+  const [activeImage, setActiveImage] = useState<string>('');
+  const [quantity, setQuantity] = useState<number>(1);
+
+  const loadObras = useCallback(async () => {
+    setLoadingObras(true);
+    setFetchError(null);
+    const result = await fetchObrasFromSupabase({
+      disciplina: activeCategory,
+      soloDisponibles: onlyAvailable,
+    });
+    setFilteredObras(result.data);
+    setFetchError(result.error);
+    setLoadingObras(false);
+  }, [activeCategory, onlyAvailable]);
+
+  useEffect(() => {
+    void loadObras();
+  }, [loadObras]);
+
+  // Modal de compra rápida
+  const [buyModalOpen, setBuyModalOpen] = useState(false);
+  const [nombreCliente, setNombreCliente] = useState('');
+  const [contactoCliente, setContactoCliente] = useState('');
+  const [ciudad, setCiudad] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
+
+  // Abrir ficha automáticamente si viene ?obra=<id> (por ejemplo desde la espiral 3D)
+  useEffect(() => {
+    const obraId = searchParams.get('obra');
+    if (obraId) {
+      const found =
+        filteredObras.find((o) => o.id === obraId) ||
+        obras.find((o) => o.id === obraId);
+      if (found) {
+        setSelectedObra(found);
+        setActiveImage(found.imagen_principal);
+        setQuantity(1);
+      }
+    }
+  }, [filteredObras, obras, searchParams]);
+
+  const openFicha = (obra: Obra) => {
+    setSelectedObra(obra);
+    setActiveImage(obra.imagen_principal);
+    setQuantity(1);
+    setOrderFeedback(null);
+    setSearchParams({ obra: obra.id });
+  };
+
+  const closeFicha = () => {
+    setSelectedObra(null);
+    setBuyModalOpen(false);
+    setOrderFeedback(null);
+    setSearchParams({});
+  };
+
+  const handleConfirmPurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedObra) return;
+
+    setSubmitting(true);
+    setOrderFeedback(null);
+
+    try {
+      await registrarPedido({
+        obra_id: selectedObra.id,
+        obra_titulo: selectedObra.titulo,
+        cantidad: quantity,
+        precio_unitario: selectedObra.precio,
+        nombre_cliente: nombreCliente.trim(),
+        contacto_cliente: contactoCliente.trim(),
+        ciudad: ciudad.trim(),
+      });
+
+      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${selectedObra.dimensiones}) - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
+      const waUrl = buildWhatsAppUrl(config.whatsapp_numero, waMessage);
+
+      setOrderFeedback(
+        'Reserva registrada como pendiente. Redirigiendo a WhatsApp para coordinar el pago y entrega...'
+      );
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+      setTimeout(() => {
+        setBuyModalOpen(false);
+        setNombreCliente('');
+        setContactoCliente('');
+        setCiudad('');
+      }, 900);
+    } catch (err) {
+      setOrderFeedback(
+        err instanceof Error
+          ? `No se pudo guardar en Supabase (${err.message}), pero puedes continuar por WhatsApp.`
+          : 'Error al registrar la orden.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const allImages = selectedObra
+    ? [selectedObra.imagen_principal, ...(selectedObra.imagenes_detalle || [])].filter(Boolean)
+    : [];
+
+  return (
+    <main className="page-shell">
+      <div className="container">
+        <header className="catalog-header">
+          <div>
+            <span className="eyebrow">Catálogo Museístico</span>
+            <h1 className="section-title" style={{ marginTop: '0.6rem' }}>
+              {CATEGORY_LABELS[activeCategory]}
+            </h1>
+            <p className="section-lead" style={{ marginTop: '0.75rem' }}>
+              Obra original en pintura, dibujo, grabado y prints en ediciones únicas y seriadas.
+              Todos los precios están expresados en dólares estadounidenses (USD).
+            </p>
+          </div>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.55rem',
+              fontSize: '0.86rem',
+              color: 'var(--ink-secondary)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={onlyAvailable}
+              onChange={(e) => setOnlyAvailable(e.target.checked)}
+              style={{ accentColor: '#1f7a73' }}
+            />
+            Mostrar solo disponibles
+          </label>
+        </header>
+
+        {/* Filtros por subruta */}
+        <nav className="filter-bar" aria-label="Filtrar obras por disciplina">
+          <Link
+            to="/obras"
+            className={`filter-pill ${activeCategory === 'todas' ? 'active' : ''}`}
+          >
+            Todas ({obras.length})
+          </Link>
+          {(['dibujo', 'pintura', 'grabado', 'prints'] as CategoriaObra[]).map((cat) => {
+            const count = obras.filter((o) => o.categoria === cat).length;
+            return (
+              <Link
+                key={cat}
+                to={`/obras/${cat}`}
+                className={`filter-pill ${activeCategory === cat ? 'active' : ''}`}
+              >
+                {CATEGORY_LABELS[cat]} ({count})
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Mensaje amigable si falla la conexión con Supabase */}
+        {fetchError && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              padding: '1rem 1.25rem',
+              marginBottom: '1.75rem',
+              borderRadius: 'var(--radius-md)',
+              background: 'rgba(217, 164, 65, 0.12)',
+              border: '1px solid rgba(217, 164, 65, 0.42)',
+              color: '#f4cf80',
+              fontSize: '0.88rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+              <span>{fetchError}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}
+              onClick={() => void loadObras()}
+            >
+              <RefreshCw size={14} /> Reintentar
+            </button>
+          </div>
+        )}
+
+        {/* Estado de carga o Grid de obras */}
+        {loadingObras ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.75rem',
+              padding: '4.5rem 1rem',
+              color: 'var(--ink-secondary)',
+              fontSize: '0.96rem',
+            }}
+          >
+            <Loader2 size={22} color="#2ea399" style={{ animation: 'spin 1s linear infinite' }} />
+            <span>Cargando obras desde Supabase...</span>
+          </div>
+        ) : filteredObras.length === 0 ? (
+          <p style={{ color: 'var(--ink-secondary)', padding: '3rem 0' }}>
+            No hay obras registradas en esta categoría por el momento.
+          </p>
+        ) : (
+          <div className="obras-grid">
+            {filteredObras.map((obra) => (
+              <article
+                key={obra.id}
+                className="obra-card"
+                onClick={() => openFicha(obra)}
+              >
+                <div className="obra-card-media">
+                  <img src={obra.imagen_principal} alt={obra.titulo} loading="lazy" />
+                  <span
+                    className={`badge obra-card-status ${
+                      obra.estado === 'disponible' ? 'badge-disponible' : 'badge-vendido'
+                    }`}
+                  >
+                    {obra.estado === 'disponible' ? 'Disponible' : 'Vendido'}
+                  </span>
+                </div>
+                <div className="obra-card-body">
+                  <span className="obra-card-meta">
+                    {obra.categoria} · {obra.anio}
+                    {obra.es_seriada ? ` · Edición (${obra.stock} disp.)` : ' · Pieza única'}
+                  </span>
+                  <h2 className="obra-card-title">{obra.titulo}</h2>
+                  <p className="obra-card-tech">
+                    {obra.tecnica} — {obra.dimensiones}
+                  </p>
+                  <div className="obra-card-footer">
+                    <span>{formatUsd(obra.precio)}</span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--petrol-glow)' }}>
+                      Ver ficha →
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Modal Ficha Técnica Museística */}
+      {selectedObra && !buyModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={closeFicha}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Ficha técnica de ${selectedObra.titulo}`}
+        >
+          <div className="ficha-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ficha-gallery">
+              <img
+                src={activeImage || selectedObra.imagen_principal}
+                alt={selectedObra.titulo}
+                className="ficha-main-img"
+              />
+              {allImages.length > 1 && (
+                <div className="ficha-thumbs">
+                  {allImages.map((imgUrl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={`ficha-thumb ${activeImage === imgUrl ? 'active' : ''}`}
+                      onClick={() => setActiveImage(imgUrl)}
+                      aria-label={`Ver vista ${idx + 1}`}
+                    >
+                      <img src={imgUrl} alt={`${selectedObra.titulo} detalle ${idx + 1}`} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="ficha-info">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span
+                  className={`badge ${
+                    selectedObra.estado === 'disponible' ? 'badge-disponible' : 'badge-vendido'
+                  }`}
+                >
+                  {selectedObra.estado === 'disponible' ? 'Disponible' : 'Vendido'}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={closeFicha}
+                  aria-label="Cerrar ficha"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div>
+                <span className="eyebrow">{selectedObra.categoria}</span>
+                <h2 style={{ fontSize: '1.85rem', fontWeight: 400, marginTop: '0.3rem', lineHeight: 1.2 }}>
+                  {selectedObra.titulo}
+                </h2>
+                <div style={{ fontSize: '1.35rem', fontWeight: 600, color: '#9be8e0', marginTop: '0.55rem' }}>
+                  {formatUsd(selectedObra.precio)}
+                </div>
+              </div>
+
+              <div className="ficha-specs">
+                <div>
+                  <div className="spec-label">Año</div>
+                  <div className="spec-value">{selectedObra.anio}</div>
+                </div>
+                <div>
+                  <div className="spec-label">Técnica</div>
+                  <div className="spec-value">{selectedObra.tecnica}</div>
+                </div>
+                <div>
+                  <div className="spec-label">Soporte</div>
+                  <div className="spec-value">{selectedObra.soporte}</div>
+                </div>
+                <div>
+                  <div className="spec-label">Dimensiones</div>
+                  <div className="spec-value">{selectedObra.dimensiones}</div>
+                </div>
+                {selectedObra.serie && (
+                  <div>
+                    <div className="spec-label">Serie</div>
+                    <div className="spec-value">{selectedObra.serie}</div>
+                  </div>
+                )}
+                <div>
+                  <div className="spec-label">Edición / Stock</div>
+                  <div className="spec-value">
+                    {selectedObra.es_seriada
+                      ? `Seriada (${selectedObra.stock} disponibles)`
+                      : 'Pieza única (1/1)'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Numerador de cantidad (editable para seriadas, fijo en 1 para piezas únicas) */}
+              {selectedObra.estado === 'disponible' && selectedObra.stock > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: 'auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="form-label" style={{ marginBottom: 0 }}>
+                      Cantidad
+                    </span>
+                    {selectedObra.es_seriada ? (
+                      <div className="qty-control">
+                        <button
+                          type="button"
+                          className="qty-btn"
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          disabled={quantity <= 1}
+                          aria-label="Disminuir cantidad"
+                        >
+                          <Minus size={14} />
+                        </button>
+                        <span style={{ minWidth: '24px', textAlign: 'center', fontWeight: 600 }}>
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          className="qty-btn"
+                          onClick={() =>
+                            setQuantity((q) => Math.min(selectedObra.stock, q + 1))
+                          }
+                          disabled={quantity >= selectedObra.stock}
+                          aria-label="Aumentar cantidad"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                        1 (Pieza única)
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ width: '100%', padding: '0.9rem' }}
+                    onClick={() => setBuyModalOpen(true)}
+                  >
+                    <ShoppingBag size={18} /> Comprar / Adquirir
+                  </button>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    padding: '1rem',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'rgba(245, 242, 235, 0.05)',
+                    fontSize: '0.88rem',
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  Esta obra ya forma parte de una colección privada. Puedes consultar por piezas
+                  similares o encargos personalizados.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal rápido de datos del comprador antes de WhatsApp */}
+      {selectedObra && buyModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setBuyModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Formulario de reserva de obra"
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <span className="eyebrow">Adquisición de Obra</span>
+                <h3 style={{ fontSize: '1.45rem', fontWeight: 500, marginTop: '0.25rem' }}>
+                  {selectedObra.titulo}
+                </h3>
+                <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: '0.25rem' }}>
+                  Cantidad: {quantity} · {formatUsd(selectedObra.precio)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setBuyModalOpen(false)}
+                aria-label="Volver a ficha"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPurchase} style={{ marginTop: '1.35rem' }}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="buyer-name">
+                  Nombre completo *
+                </label>
+                <input
+                  id="buyer-name"
+                  className="form-input"
+                  required
+                  value={nombreCliente}
+                  onChange={(e) => setNombreCliente(e.target.value)}
+                  placeholder="Ej. María Fernanda Torres"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="buyer-contact">
+                  Correo o Teléfono *
+                </label>
+                <input
+                  id="buyer-contact"
+                  className="form-input"
+                  required
+                  value={contactoCliente}
+                  onChange={(e) => setContactoCliente(e.target.value)}
+                  placeholder="Ej. +593 99 000 0000 / correo@ejemplo.com"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="buyer-city">
+                  Ciudad *
+                </label>
+                <input
+                  id="buyer-city"
+                  className="form-input"
+                  required
+                  value={ciudad}
+                  onChange={(e) => setCiudad(e.target.value)}
+                  placeholder="Ej. Quito, Ecuador"
+                />
+              </div>
+
+              {orderFeedback && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.8rem',
+                    marginBottom: '1rem',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'rgba(15, 61, 62, 0.45)',
+                    border: '1px solid var(--border-petrol)',
+                    fontSize: '0.86rem',
+                  }}
+                >
+                  <CheckCircle2 size={18} color="#2ea399" />
+                  <span>{orderFeedback}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ width: '100%', padding: '0.9rem' }}
+                disabled={submitting}
+              >
+                {submitting ? 'Registrando reserva...' : 'Registrar y continuar en WhatsApp'}
+              </button>
+              <p
+                style={{
+                  fontSize: '0.76rem',
+                  color: 'var(--ink-muted)',
+                  marginTop: '0.75rem',
+                  textAlign: 'center',
+                }}
+              >
+                Tu solicitud se guarda como pendiente y el artista confirmará la venta y entrega
+                directamente contigo por WhatsApp.
+              </p>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+};

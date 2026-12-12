@@ -1,0 +1,245 @@
+.catalog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 2.25rem;
+}
+
+.filter-pill {
+  padding: 0.52rem 1.15rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+  background: rgba(245, 242, 235, 0.03);
+  transition: all 0.2s ease;
+}
+
+.filter-pill:hover {
+  border-color: var(--border-petrol);
+  color: var(--ink-primary);
+}
+
+.filter-pill.active {
+  background: var(--petrol-800);
+  border-color: var(--petrol-glow);
+  color: var(--ink-primary);
+}
+
+.obras-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.75rem;
+}
+
+.obra-card {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: rgba(12, 18, 18, 0.85);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.28s var(--ease-out), border-color 0.28s ease;
+  cursor: url('/assets/identidad/cursor.svg') 13 4, pointer;
+}
+
+.obra-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-petrol);
+}
+
+.obra-card-media {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: #050505;
+  overflow: hidden;
+}
+
+.obra-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.55s var(--ease-out);
+}
+
+.obra-card:hover .obra-card-media img {
+  transform: scale(1.04);
+}
+
+.obra-card-status {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+}
+
+.obra-card-body {
+  padding: 1.15rem 1.25rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+}
+
+.obra-card-meta {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--petrol-glow);
+}
+
+.obra-card-title {
+  font-size: 1.08rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  line-height: 1.3;
+}
+
+.obra-card-tech {
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
+.obra-card-footer {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(245, 242, 235, 0.08);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+/* Ficha Técnica Museística Modal */
+.ficha-modal {
+  width: 100%;
+  max-width: 1020px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: rgba(8, 13, 13, 0.94);
+  border: 1px solid var(--border-petrol);
+  border-radius: var(--radius-lg);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  box-shadow: 0 34px 100px rgba(0, 0, 0, 0.85);
+}
+
+.ficha-gallery {
+  background: #040505;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.ficha-main-img {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: #000000;
+}
+
+.ficha-thumbs {
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
+.ficha-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  opacity: 0.65;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.ficha-thumb.active,
+.ficha-thumb:hover {
+  opacity: 1;
+  border-color: var(--petrol-glow);
+}
+
+.ficha-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ficha-info {
+  padding: clamp(1.4rem, 3vw, 2.2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.ficha-specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem 1.2rem;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.spec-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.spec-value {
+  font-size: 0.92rem;
+  color: var(--ink-primary);
+  margin-top: 0.15rem;
+}
+
+.qty-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(245, 242, 235, 0.04);
+}
+
+.qty-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 61, 62, 0.45);
+  color: var(--ink-primary);
+  font-size: 1rem;
+}
+
+.qty-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .ficha-modal {
+    grid-template-columns: 1fr;
+  }
+}
