@@ -498,6 +498,35 @@ export const Navbar: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* MÚSICA y Hablemos dentro de la ventana de opciones móvil */}
+            <div className="mobile-floating-actions">
+              <button
+                type="button"
+                className={`music-btn mobile-action-btn ${isPlaying ? 'playing' : ''}`}
+                onClick={toggle}
+                aria-pressed={isPlaying}
+              >
+                <span className="eq-bars" aria-hidden="true">
+                  <span className="eq-bar" />
+                  <span className="eq-bar" />
+                  <span className="eq-bar" />
+                </span>
+                <span>MÚSICA</span>
+                <span>{isPlaying ? 'ON' : 'OFF'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="hablemos-btn mobile-action-btn"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setContactOpen(true);
+                }}
+              >
+                Hablemos
+              </button>
+            </div>
           </nav>
         </div>
       )}
