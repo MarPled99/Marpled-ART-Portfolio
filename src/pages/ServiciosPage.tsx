@@ -8,6 +8,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
+import { CotizadorMurales } from '../components/CotizadorMurales';
 import { CotizadorRetratos } from '../components/CotizadorRetratos';
 import { KineticText } from '../components/KineticText';
 import { useSiteData } from '../context/SiteDataContext';
@@ -193,12 +194,7 @@ export const ServiciosPage: React.FC = () => {
                   </a>
                 </div>
 
-                {/* Cotizador semiautomático integrado en Retratos */}
-                {servicio.slug === 'retratos' && (
-                  <CotizadorRetratos whatsappNumero={config.whatsapp_numero} />
-                )}
-
-                {/* Galería de muestras (soporta fotos y videos .mp4) */}
+                {/* Galería de muestras primero (soporta fotos y videos .mp4) */}
                 <div
                   style={{
                     display: 'grid',
@@ -248,6 +244,16 @@ export const ServiciosPage: React.FC = () => {
                     </button>
                   ))}
                 </div>
+
+                {/* Cotizador semiautomático al final de Retratos */}
+                {servicio.slug === 'retratos' && (
+                  <CotizadorRetratos whatsappNumero={config.whatsapp_numero} />
+                )}
+
+                {/* Cotizador semiautomático al final de Murales */}
+                {servicio.slug === 'murales' && (
+                  <CotizadorMurales whatsappNumero={config.whatsapp_numero} />
+                )}
               </section>
             );
           })}

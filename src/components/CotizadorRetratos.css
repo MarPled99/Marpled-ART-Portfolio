@@ -1,53 +1,127 @@
 .cotizador-box {
-  margin-top: 2rem;
-  margin-bottom: 2rem;
-  padding: clamp(1.35rem, 3vw, 2.15rem);
+  margin-top: 2.25rem;
+  margin-bottom: 0.5rem;
+  padding: clamp(1.15rem, 3vw, 2.2rem);
   border-radius: var(--radius-lg);
   background: linear-gradient(
     145deg,
     rgba(15, 61, 62, 0.28) 0%,
-    rgba(8, 13, 13, 0.92) 100%
+    rgba(8, 13, 13, 0.94) 100%
   );
   border: 1px solid var(--border-petrol);
+  overflow: hidden;
+}
+
+.cotizador-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.cotizador-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.8vw, 1.65rem);
+  font-weight: 500;
+  line-height: 1.22;
+  margin-top: 0.3rem;
+  color: var(--ink-primary);
+}
+
+.cotizador-subtitle-note {
+  margin-top: 0.85rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 61, 62, 0.22);
+  border-left: 3px solid var(--petrol-glow);
+  font-size: clamp(0.8rem, 1.6vw, 0.88rem);
+  line-height: 1.6;
+  color: var(--ink-secondary);
 }
 
 .cotizador-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
-  gap: 2rem;
+  gap: clamp(1.25rem, 3vw, 2rem);
   align-items: start;
   margin-top: 1.4rem;
 }
 
 .cotizador-step {
-  margin-bottom: 1.35rem;
+  margin-bottom: 1.45rem;
 }
 
 .cotizador-step-title {
-  font-size: 0.74rem;
+  font-family: var(--font-display);
+  font-size: clamp(0.74rem, 1.5vw, 0.8rem);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--petrol-glow);
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.7rem;
   display: block;
 }
 
+/* Jerarquía superior para burbujas principales de Disciplina (Dibujo / Pintura) */
 .cotizador-group-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
-  margin-bottom: 0.75rem;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.cotizador-discipline-chip {
+  padding: clamp(0.95rem, 2vw, 1.2rem) clamp(1rem, 2vw, 1.25rem);
+  border-radius: 14px;
+  border: 1.5px solid rgba(46, 163, 153, 0.32);
+  background: rgba(15, 61, 62, 0.16);
+  color: var(--ink-secondary);
+  text-align: left;
+  transition: all 0.22s var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.cotizador-discipline-chip:hover {
+  border-color: var(--petrol-glow);
+  color: var(--ink-primary);
+  background: rgba(15, 61, 62, 0.34);
+}
+
+.cotizador-discipline-chip.active {
+  border-color: var(--petrol-glow);
+  background: linear-gradient(135deg, rgba(19, 78, 74, 0.72), rgba(15, 61, 62, 0.45));
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 61, 62, 0.4);
+}
+
+.cotizador-discipline-main {
+  font-family: var(--font-display);
+  font-size: clamp(1.12rem, 2.3vw, 1.38rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.cotizador-discipline-sub {
+  font-size: clamp(0.74rem, 1.4vw, 0.8rem);
+  color: var(--ink-muted);
+}
+
+.cotizador-discipline-chip.active .cotizador-discipline-sub {
+  color: #c8faf4;
 }
 
 .cotizador-option-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
   gap: 0.55rem;
 }
 
 .cotizador-chip {
-  padding: 0.68rem 0.85rem;
+  padding: 0.68rem 0.82rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: rgba(245, 242, 235, 0.03);
@@ -56,7 +130,8 @@
   transition: all 0.2s var(--ease-out);
   display: flex;
   flex-direction: column;
-  gap: 0.12rem;
+  gap: 0.14rem;
+  min-height: 48px;
 }
 
 .cotizador-chip:hover {
@@ -72,32 +147,108 @@
 }
 
 .cotizador-chip-main {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 500;
+  line-height: 1.25;
 }
 
 .cotizador-chip-sub {
   font-size: 0.72rem;
   color: var(--ink-muted);
+  line-height: 1.3;
 }
 
 .cotizador-chip.active .cotizador-chip-sub {
   color: #9be8e0;
 }
 
-/* Tarjeta resumen derecha */
-.cotizador-summary {
-  padding: 1.5rem;
-  border-radius: var(--radius-md);
-  background: rgba(6, 10, 10, 0.82);
-  border: 1px solid rgba(46, 163, 153, 0.35);
+/* Caja de medidas personalizadas / campos internos */
+.cotizador-custom-panel {
+  margin-top: 0.75rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 10, 10, 0.65);
+  border: 1px solid var(--border-petrol);
+}
+
+.cotizador-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.cotizador-field-label {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  margin-bottom: 0.35rem;
+}
+
+.cotizador-note {
+  margin-top: 0.55rem;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #9be8e0;
+}
+
+.cotizador-personas-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+
+.cotizador-level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.cotizador-upload-card {
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(46, 163, 153, 0.45);
+  background: rgba(6, 10, 10, 0.55);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.55rem;
+}
+
+.cotizador-upload-preview {
+  width: 100%;
+  max-height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 242, 235, 0.14);
+}
+
+.cotizador-m2-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(19, 78, 74, 0.45);
+  border: 1px solid var(--petrol-glow);
+  color: #c8faf4;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-top: 0.7rem;
+}
+
+/* Tarjeta resumen derecha */
+.cotizador-summary {
+  padding: clamp(1.15rem, 2.5vw, 1.5rem);
+  border-radius: var(--radius-md);
+  background: rgba(6, 10, 10, 0.86);
+  border: 1px solid rgba(46, 163, 153, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
 }
 
 .cotizador-price-display {
-  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4.5vw, 2.75rem);
   font-weight: 600;
   color: #9be8e0;
   line-height: 1.1;
@@ -109,15 +260,16 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.9rem 0;
+  padding: 0.85rem 0;
   border-top: 1px solid rgba(245, 242, 235, 0.1);
   border-bottom: 1px solid rgba(245, 242, 235, 0.1);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .cotizador-breakdown li {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 0.75rem;
   color: var(--ink-secondary);
 }
@@ -125,16 +277,50 @@
 .cotizador-breakdown li strong {
   color: var(--ink-primary);
   font-weight: 500;
+  text-align: right;
 }
 
 @media (max-width: 920px) {
   .cotizador-grid {
     grid-template-columns: 1fr;
+    gap: 1.5rem;
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
+  .cotizador-box {
+    padding: 1rem;
+    border-radius: var(--radius-md);
+  }
+  .cotizador-header .btn {
+    width: 100%;
+    justify-content: center;
+  }
   .cotizador-group-row {
     grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+  .cotizador-option-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+  .cotizador-two-col {
+    grid-template-columns: 1fr;
+  }
+  .cotizador-level-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .cotizador-chip {
+    padding: 0.6rem 0.68rem;
+  }
+  .cotizador-chip-main {
+    font-size: 0.82rem;
+  }
+  .cotizador-chip-sub {
+    font-size: 0.68rem;
+  }
+  .cotizador-breakdown {
+    font-size: 0.8rem;
   }
 }

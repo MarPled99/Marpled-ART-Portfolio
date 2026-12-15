@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, FileText, MessageCircle } from 'lucide-react';
+import { Calculator, FileText, Info, MessageCircle } from 'lucide-react';
 import { buildWhatsAppUrl } from '../lib/supabase';
 import './CotizadorRetratos.css';
 
@@ -11,7 +11,7 @@ type TecnicaId =
   | 'acuarela'
   | 'acrilico'
   | 'oleo';
-type SizeId = '13x18' | '20x25' | '20x30' | '30x40' | '40x50';
+type SizeId = '13x18' | '20x25' | '20x30' | '30x40' | '40x50' | '50x70' | 'custom';
 type FondoId = 'limpio' | 'difuminado' | 'detallado';
 
 interface TecnicaOption {
@@ -22,14 +22,14 @@ interface TecnicaOption {
 }
 
 interface SizeOption {
-  id: SizeId;
+  id: Exclude<SizeId, 'custom'>;
   label: string;
   refLabel: string;
+  ancho: number;
+  alto: number;
   baseDibujo: number;
   baseAcuarela: number;
   baseAcrilicoOleo: number;
-  extraPersonaDibujo: number;
-  extraPersonaPintura: number;
   marcoExtra: number;
 }
 
@@ -48,58 +48,73 @@ const SIZES: SizeOption[] = [
     id: '13x18',
     label: '13 × 18 cm',
     refLabel: 'Formato íntimo',
+    ancho: 13,
+    alto: 18,
     baseDibujo: 8,
     baseAcuarela: 15,
     baseAcrilicoOleo: 18,
-    extraPersonaDibujo: 4,
-    extraPersonaPintura: 10,
     marcoExtra: 10,
   },
   {
     id: '20x25',
     label: '20 × 25 cm',
     refLabel: 'Mediano clásico',
+    ancho: 20,
+    alto: 25,
     baseDibujo: 10,
     baseAcuarela: 18,
     baseAcrilicoOleo: 22,
-    extraPersonaDibujo: 5,
-    extraPersonaPintura: 12,
     marcoExtra: 12,
   },
   {
     id: '20x30',
     label: '20 × 30 cm',
     refLabel: 'Equivalente A4',
+    ancho: 20,
+    alto: 30,
     baseDibujo: 10,
     baseAcuarela: 20,
     baseAcrilicoOleo: 25,
-    extraPersonaDibujo: 5,
-    extraPersonaPintura: 15,
     marcoExtra: 14,
   },
   {
     id: '30x40',
     label: '30 × 40 cm',
     refLabel: 'Equivalente A3',
+    ancho: 30,
+    alto: 40,
     baseDibujo: 20,
     baseAcuarela: 40,
     baseAcrilicoOleo: 50,
-    extraPersonaDibujo: 10,
-    extraPersonaPintura: 15,
     marcoExtra: 18,
   },
   {
     id: '40x50',
     label: '40 × 50 cm',
     refLabel: 'Gran formato',
+    ancho: 40,
+    alto: 50,
     baseDibujo: 30,
     baseAcuarela: 60,
     baseAcrilicoOleo: 75,
-    extraPersonaDibujo: 15,
-    extraPersonaPintura: 22,
     marcoExtra: 24,
   },
+  {
+    id: '50x70',
+    label: '50 × 70 cm',
+    refLabel: 'Formato expositivo',
+    ancho: 50,
+    alto: 70,
+    baseDibujo: 50,
+    baseAcuarela: 100,
+    baseAcrilicoOleo: 125,
+    marcoExtra: 36,
+  },
 ];
+
+// Referencia para regla de tres por área (30 x 40 cm = 1200 cm²)
+const REF_SIZE = SIZES[3]; // 30x40 cm
+const REF_AREA_CM2 = REF_SIZE.ancho * REF_SIZE.alto; // 1200 cm²
 
 const FONDOS: { id: FondoId; label: string; extra: number }[] = [
   { id: 'limpio', label: 'Fondo limpio', extra: 0 },
@@ -115,6 +130,8 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
   const [disciplina, setDisciplina] = useState<DisciplinaRetrato>('dibujo');
   const [tecnicaId, setTecnicaId] = useState<TecnicaId>('grafito');
   const [sizeId, setSizeId] = useState<SizeId>('20x30');
+  const [customAncho, setCustomAncho] = useState<number>(60);
+  const [customAlto, setCustomAlto] = useState<number>(80);
   const [personas, setPersonas] = useState<number>(1);
   const [fondoId, setFondoId] = useState<FondoId>('limpio');
   const [conMarco, setConMarco] = useState<boolean>(false);
@@ -131,37 +148,72 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
   );
 
   const selectedTecnica = TECNICAS.find((t) => t.id === tecnicaId) || TECNICAS[0];
-  const selectedSize = SIZES.find((s) => s.id === sizeId) || SIZES[2];
+  const selectedPresetSize =
+    sizeId !== 'custom' ? SIZES.find((s) => s.id === sizeId) || SIZES[2] : null;
   const selectedFondo = FONDOS.find((f) => f.id === fondoId) || FONDOS[0];
 
-  const calculo = useMemo(() => {
-    const base =
-      selectedTecnica.disciplina === 'dibujo'
-        ? selectedSize.baseDibujo
-        : selectedTecnica.id === 'acuarela'
-        ? selectedSize.baseAcuarela
-        : selectedSize.baseAcrilicoOleo;
+  const activeSizeLabel =
+    sizeId === 'custom'
+      ? `${Math.max(10, customAncho || 0)} × ${Math.max(10, customAlto || 0)} cm (A medida)`
+      : selectedPresetSize?.label || '20 × 30 cm';
 
+  const calculo = useMemo(() => {
+    let base = 0;
+    let marcoPrecio = 0;
+
+    if (sizeId === 'custom') {
+      const w = Math.max(10, Number(customAncho) || 10);
+      const h = Math.max(10, Number(customAlto) || 10);
+      const areaCm2 = w * h;
+      const ratio = areaCm2 / REF_AREA_CM2;
+
+      const refBase =
+        selectedTecnica.disciplina === 'dibujo'
+          ? REF_SIZE.baseDibujo
+          : selectedTecnica.id === 'acuarela'
+          ? REF_SIZE.baseAcuarela
+          : REF_SIZE.baseAcrilicoOleo;
+
+      // Regla de tres directa por área en cm² respecto al formato de referencia 30×40 cm
+      base = Math.max(8, Math.round(refBase * ratio));
+      marcoPrecio = Math.max(10, Math.round(REF_SIZE.marcoExtra * Math.sqrt(ratio)));
+    } else {
+      const s = selectedPresetSize || SIZES[2];
+      base =
+        selectedTecnica.disciplina === 'dibujo'
+          ? s.baseDibujo
+          : selectedTecnica.id === 'acuarela'
+          ? s.baseAcuarela
+          : s.baseAcrilicoOleo;
+      marcoPrecio = s.marcoExtra;
+    }
+
+    // Cada persona o rostro adicional aumenta un 15% el costo base de la obra
     const personasExtraCount = Math.max(0, personas - 1);
-    const costoPersonasExtra =
-      personasExtraCount *
-      (selectedTecnica.disciplina === 'dibujo'
-        ? selectedSize.extraPersonaDibujo
-        : selectedSize.extraPersonaPintura);
+    const porcentajeExtraPersonas = personasExtraCount * 15;
+    const costoPersonasExtra = Math.round(base * 0.15 * personasExtraCount);
 
     const costoFondo = selectedFondo.extra;
-    const costoMarco = conMarco ? selectedSize.marcoExtra : 0;
+    const costoMarco = conMarco ? marcoPrecio : 0;
     const total = base + costoPersonasExtra + costoFondo + costoMarco;
 
-    return { base, costoPersonasExtra, costoFondo, costoMarco, total };
-  }, [selectedTecnica, selectedSize, personas, selectedFondo, conMarco]);
+    return {
+      base,
+      marcoPrecio,
+      porcentajeExtraPersonas,
+      costoPersonasExtra,
+      costoFondo,
+      costoMarco,
+      total,
+    };
+  }, [sizeId, customAncho, customAlto, selectedPresetSize, selectedTecnica, personas, selectedFondo, conMarco]);
 
   const waUrl = useMemo(() => {
     const msg = `Hola MarPled, usé el cotizador de retratos en tu web y me gustaría encargar un retrato con estas cualidades:
 • Disciplina: ${disciplina === 'dibujo' ? 'Dibujo (B/N)' : 'Pintura (Color)'}
 • Técnica: ${selectedTecnica.nombre}
-• Tamaño: ${selectedSize.label}
-• Personas / rostros: ${personas}
+• Tamaño: ${activeSizeLabel}
+• Personas / rostros: ${personas}${calculo.porcentajeExtraPersonas > 0 ? ` (+${calculo.porcentajeExtraPersonas}%)` : ''}
 • Fondo: ${selectedFondo.label}
 • Enmarcado: ${conMarco ? 'Sí, con marco' : 'Sin marco'}
 • Estimado calculado: $ ${calculo.total} USD
@@ -172,38 +224,29 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
     whatsappNumero,
     disciplina,
     selectedTecnica,
-    selectedSize,
+    activeSizeLabel,
     personas,
     selectedFondo,
     conMarco,
     calculo.total,
+    calculo.porcentajeExtraPersonas,
   ]);
 
   return (
     <div className="cotizador-box" aria-label="Cotizador semiautomático de retratos">
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '0.75rem',
-        }}
-      >
+      <div className="cotizador-header">
         <div>
           <span className="eyebrow">
             <Calculator size={14} /> Cotizador Semiautomático
           </span>
-          <h3 style={{ fontSize: '1.35rem', fontWeight: 500, marginTop: '0.25rem' }}>
-            Calcula el valor aproximado de tu retrato
-          </h3>
+          <h3 className="cotizador-title">Calcula el valor aproximado de tu retrato</h3>
         </div>
         <a
           href="/assets/servicios/retratos/Infografía de Precios para RETRATOS.pdf"
           target="_blank"
           rel="noreferrer"
           className="btn btn-outline"
-          style={{ padding: '0.45rem 0.95rem', fontSize: '0.8rem' }}
+          style={{ padding: '0.48rem 0.95rem', fontSize: '0.8rem' }}
         >
           <FileText size={14} /> Ver infografía de precios (PDF)
         </a>
@@ -212,25 +255,25 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
       <div className="cotizador-grid">
         {/* Columna izquierda: selección de cualidades */}
         <div>
-          {/* Paso 1: Disciplina y Técnica */}
+          {/* Paso 1: Disciplina (jerarquía mayor) y Técnica */}
           <div className="cotizador-step">
             <span className="cotizador-step-title">1. Elige la disciplina y técnica</span>
             <div className="cotizador-group-row">
               <button
                 type="button"
-                className={`cotizador-chip ${disciplina === 'dibujo' ? 'active' : ''}`}
+                className={`cotizador-discipline-chip ${disciplina === 'dibujo' ? 'active' : ''}`}
                 onClick={() => handleSelectDisciplina('dibujo')}
               >
-                <span className="cotizador-chip-main">Dibujo</span>
-                <span className="cotizador-chip-sub">Grafito, Carboncillo, Tinta China</span>
+                <span className="cotizador-discipline-main">Dibujo</span>
+                <span className="cotizador-discipline-sub">Grafito, Carboncillo, Tinta China</span>
               </button>
               <button
                 type="button"
-                className={`cotizador-chip ${disciplina === 'pintura' ? 'active' : ''}`}
+                className={`cotizador-discipline-chip ${disciplina === 'pintura' ? 'active' : ''}`}
                 onClick={() => handleSelectDisciplina('pintura')}
               >
-                <span className="cotizador-chip-main">Pintura</span>
-                <span className="cotizador-chip-sub">Acuarela, Acrílico, Óleo</span>
+                <span className="cotizador-discipline-main">Pintura</span>
+                <span className="cotizador-discipline-sub">Acuarela, Acrílico, Óleo</span>
               </button>
             </div>
 
@@ -249,7 +292,7 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
             </div>
           </div>
 
-          {/* Paso 2: Tamaño */}
+          {/* Paso 2: Tamaño (incluye 50x70 cm y Otras medidas con regla de tres) */}
           <div className="cotizador-step">
             <span className="cotizador-step-title">2. Selecciona el tamaño (cm)</span>
             <div className="cotizador-option-grid">
@@ -264,30 +307,69 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
                   <span className="cotizador-chip-sub">{s.refLabel}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                className={`cotizador-chip ${sizeId === 'custom' ? 'active' : ''}`}
+                onClick={() => setSizeId('custom')}
+              >
+                <span className="cotizador-chip-main">Otras medidas</span>
+                <span className="cotizador-chip-sub">Cálculo a medida (cm)</span>
+              </button>
             </div>
+
+            {sizeId === 'custom' && (
+              <div className="cotizador-custom-panel">
+                <div className="cotizador-two-col">
+                  <div>
+                    <label className="cotizador-field-label" htmlFor="retrato-custom-w">
+                      Ancho deseado (cm)
+                    </label>
+                    <input
+                      id="retrato-custom-w"
+                      type="number"
+                      min={10}
+                      max={300}
+                      className="form-input"
+                      value={customAncho}
+                      onChange={(e) => setCustomAncho(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <label className="cotizador-field-label" htmlFor="retrato-custom-h">
+                      Alto deseado (cm)
+                    </label>
+                    <input
+                      id="retrato-custom-h"
+                      type="number"
+                      min={10}
+                      max={300}
+                      className="form-input"
+                      value={customAlto}
+                      onChange={(e) => setCustomAlto(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+                <p className="cotizador-note">
+                  Área calculada: <strong>{Math.max(10, customAncho || 0) * Math.max(10, customAlto || 0)} cm²</strong>{' '}
+                  — precio estimado automáticamente mediante regla de tres proporcional a los tamaños disponibles.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Paso 3: Cantidad de personas y acabados */}
           <div className="cotizador-step" style={{ marginBottom: 0 }}>
             <span className="cotizador-step-title">3. Personas, fondo y enmarcado</span>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                gap: '0.75rem',
-              }}
-            >
+            <div className="cotizador-two-col">
               <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginBottom: '0.4rem' }}>
-                  Número de personas / rostros
-                </div>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <span className="cotizador-field-label">Número de personas / rostros</span>
+                <div className="cotizador-personas-row">
                   {[1, 2, 3, 4, 5, 6].map((num) => (
                     <button
                       key={num}
                       type="button"
                       className={`filter-pill ${personas === num ? 'active' : ''}`}
-                      style={{ flex: 1, padding: '0.45rem 0.4rem', textAlign: 'center' }}
+                      style={{ padding: '0.5rem 0.25rem', textAlign: 'center', justifyContent: 'center' }}
                       onClick={() => setPersonas(num)}
                     >
                       {num}
@@ -297,10 +379,11 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
               </div>
 
               <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginBottom: '0.4rem' }}>
+                <label className="cotizador-field-label" htmlFor="retrato-fondo">
                   Tipo de fondo
-                </div>
+                </label>
                 <select
+                  id="retrato-fondo"
                   className="form-select"
                   value={fondoId}
                   onChange={(e) => setFondoId(e.target.value as FondoId)}
@@ -313,6 +396,14 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
                 </select>
               </div>
             </div>
+
+            <p className="cotizador-note" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem' }}>
+              <Info size={14} style={{ flexShrink: 0, marginTop: '0.15rem' }} />
+              <span>
+                <strong>Nota:</strong> la cantidad de personas o rostros retratados aumenta un{' '}
+                <strong>15% el costo de la obra</strong> por cada rostro adicional.
+              </span>
+            </p>
 
             <label
               style={{
@@ -329,9 +420,9 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
                 type="checkbox"
                 checked={conMarco}
                 onChange={(e) => setConMarco(e.target.checked)}
-                style={{ accentColor: '#1f7a73' }}
+                style={{ accentColor: '#1f7a73', width: 16, height: 16 }}
               />
-              Incluir enmarcado artesanal (+$ {selectedSize.marcoExtra} USD)
+              Incluir enmarcado artesanal (+$ {calculo.marcoPrecio} USD)
             </label>
           </div>
         </div>
@@ -355,11 +446,12 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
             </li>
             <li>
               <span>Tamaño</span>
-              <strong>{selectedSize.label}</strong>
+              <strong>{activeSizeLabel}</strong>
             </li>
             <li>
               <span>
-                Personas ({personas} {personas === 1 ? 'rostro' : 'rostros'})
+                Personas ({personas} {personas === 1 ? 'rostro' : 'rostros'}
+                {calculo.porcentajeExtraPersonas > 0 ? ` · +${calculo.porcentajeExtraPersonas}%` : ''})
               </span>
               <strong>
                 {calculo.costoPersonasExtra > 0 ? `+$ ${calculo.costoPersonasExtra}` : 'Incluido'}
