@@ -1,0 +1,213 @@
+.retratos-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.retratos-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 60vh, 560px);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #060909;
+  border: 1px solid var(--border-petrol);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.retratos-stage-ambient {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.28) saturate(1.1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.retratos-stage-trigger {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: clamp(1rem, 3vw, 2rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.retratos-stage-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+  animation: retratosFade 0.42s var(--ease-out);
+}
+
+@keyframes retratosFade {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.retratos-expand-hint {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.38rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(6, 10, 10, 0.72);
+  border: 1px solid rgba(245, 242, 235, 0.16);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+
+.retratos-stage-trigger:hover .retratos-expand-hint {
+  border-color: var(--petrol-glow);
+  color: var(--ink-primary);
+}
+
+.retratos-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 10, 0.72);
+  border: 1px solid rgba(245, 242, 235, 0.18);
+  color: var(--ink-primary);
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+
+.retratos-nav-btn:hover {
+  background: var(--petrol-700);
+  border-color: var(--petrol-glow);
+}
+
+.retratos-nav-prev {
+  left: 0.9rem;
+}
+
+.retratos-nav-next {
+  right: 0.9rem;
+}
+
+.retratos-stage-bar {
+  position: absolute;
+  bottom: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.55rem 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(6, 10, 10, 0.78);
+  border: 1px solid rgba(245, 242, 235, 0.14);
+  backdrop-filter: blur(12px);
+}
+
+.retratos-counter {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.retratos-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 61, 62, 0.55);
+  border: 1px solid var(--border-petrol);
+  color: #c8faf4;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.retratos-filmstrip {
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 0.2rem 0.1rem 0.45rem;
+  scrollbar-width: thin;
+}
+
+.retratos-thumb {
+  flex: 0 0 auto;
+  width: 82px;
+  height: 62px;
+  border-radius: 9px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid transparent;
+  background: #050505;
+  opacity: 0.52;
+  transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.retratos-thumb:hover {
+  opacity: 0.88;
+}
+
+.retratos-thumb.active {
+  opacity: 1;
+  border-color: var(--petrol-glow);
+  transform: translateY(-2px);
+}
+
+.retratos-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 600px) {
+  .retratos-stage {
+    height: clamp(270px, 48vh, 400px);
+    border-radius: var(--radius-md);
+  }
+  .retratos-stage-ambient {
+    display: none;
+  }
+  .retratos-nav-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .retratos-nav-prev {
+    left: 0.5rem;
+  }
+  .retratos-nav-next {
+    right: 0.5rem;
+  }
+  .retratos-thumb {
+    width: 66px;
+    height: 52px;
+  }
+}

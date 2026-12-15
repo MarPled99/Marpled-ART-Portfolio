@@ -39,7 +39,7 @@ const TECNICAS: TecnicaOption[] = [
   { id: 'tinta_china', nombre: 'Tinta China', disciplina: 'dibujo', sub: 'B/N · Tramado y aguada' },
   { id: 'acuarela', nombre: 'Acuarela', disciplina: 'pintura', sub: 'Color · Papel algodón' },
   { id: 'acrilico', nombre: 'Acrílico', disciplina: 'pintura', sub: 'Color · Lienzo o papel' },
-  { id: 'oleo', nombre: 'Óleo', disciplina: 'pintura', sub: 'Color · Lienzo sobre bastidor' },
+  { id: 'oleo', nombre: 'Óleo', disciplina: 'pintura', sub: 'Color · Lienzo sobre bastidor (+20%)' },
 ];
 
 // Tarifas calibradas con la tabla oficial de MarPled (A4 ~ 20x30 cm y A3 ~ 30x40 cm)
@@ -172,6 +172,8 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
           ? REF_SIZE.baseDibujo
           : selectedTecnica.id === 'acuarela'
           ? REF_SIZE.baseAcuarela
+          : selectedTecnica.id === 'oleo'
+          ? REF_SIZE.baseAcrilicoOleo * 1.2
           : REF_SIZE.baseAcrilicoOleo;
 
       // Regla de tres directa por área en cm² respecto al formato de referencia 30×40 cm
@@ -184,6 +186,8 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
           ? s.baseDibujo
           : selectedTecnica.id === 'acuarela'
           ? s.baseAcuarela
+          : selectedTecnica.id === 'oleo'
+          ? Math.round(s.baseAcrilicoOleo * 1.2)
           : s.baseAcrilicoOleo;
       marcoPrecio = s.marcoExtra;
     }

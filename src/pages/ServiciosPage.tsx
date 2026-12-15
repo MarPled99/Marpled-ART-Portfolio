@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { CotizadorMurales } from '../components/CotizadorMurales';
 import { CotizadorRetratos } from '../components/CotizadorRetratos';
+import { RetratosGallery } from '../components/RetratosGallery';
 import { KineticText } from '../components/KineticText';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl } from '../lib/supabase';
@@ -194,56 +195,63 @@ export const ServiciosPage: React.FC = () => {
                   </a>
                 </div>
 
-                {/* Galería de muestras primero (soporta fotos y videos .mp4) */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                    gap: '1rem',
-                  }}
-                >
-                  {servicio.imagenes.map((media, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setLightboxImg(media)}
-                      style={{
-                        position: 'relative',
-                        borderRadius: 'var(--radius-md)',
-                        overflow: 'hidden',
-                        border: '1px solid rgba(245, 242, 235, 0.1)',
-                        aspectRatio: '4 / 3',
-                        background: '#050505',
-                        padding: 0,
-                      }}
-                    >
-                      {isVideoMedia(media) ? (
-                        <>
-                          <video
+                {/* Galería de muestras primero: Retratos usa galería destacada con jerarquía y pase automático/manual */}
+                {servicio.slug === 'retratos' ? (
+                  <RetratosGallery
+                    imagenes={servicio.imagenes}
+                    onOpenLightbox={(url) => setLightboxImg(url)}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                      gap: '1rem',
+                    }}
+                  >
+                    {servicio.imagenes.map((media, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setLightboxImg(media)}
+                        style={{
+                          position: 'relative',
+                          borderRadius: 'var(--radius-md)',
+                          overflow: 'hidden',
+                          border: '1px solid rgba(245, 242, 235, 0.1)',
+                          aspectRatio: '4 / 3',
+                          background: '#050505',
+                          padding: 0,
+                        }}
+                      >
+                        {isVideoMedia(media) ? (
+                          <>
+                            <video
+                              src={media}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                            <span
+                              className="badge badge-disponible"
+                              style={{ position: 'absolute', bottom: '0.6rem', left: '0.6rem' }}
+                            >
+                              <Film size={12} /> Ver video
+                            </span>
+                          </>
+                        ) : (
+                          <img
                             src={media}
-                            muted
-                            playsInline
-                            preload="metadata"
+                            alt={`${servicio.nombre} muestra ${idx + 1}`}
+                            loading="lazy"
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
-                          <span
-                            className="badge badge-disponible"
-                            style={{ position: 'absolute', bottom: '0.6rem', left: '0.6rem' }}
-                          >
-                            <Film size={12} /> Ver video
-                          </span>
-                        </>
-                      ) : (
-                        <img
-                          src={media}
-                          alt={`${servicio.nombre} muestra ${idx + 1}`}
-                          loading="lazy"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {/* Cotizador semiautomático al final de Retratos */}
                 {servicio.slug === 'retratos' && (
