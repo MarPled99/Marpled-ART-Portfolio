@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, ZoomIn } from 'lucide-react';
+import { playBubblePop, playPencilStroke } from '../utils/uiSound';
 import './RetratosGallery.css';
 
 interface RetratosGalleryProps {
@@ -17,6 +18,8 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [zoomActive, setZoomActive] = useState(false);
+  const [zoomPos, setZoomPos] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
 
   const total = imagenes.length;
 
@@ -34,11 +37,34 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
   const activeUrl = imagenes[safeIdx];
 
   const handlePrev = () => {
+    playBubblePop('soft');
     setActiveIdx((prev) => (prev - 1 + total) % total);
   };
 
   const handleNext = () => {
+    playBubblePop('soft');
     setActiveIdx((prev) => (prev + 1) % total);
+  };
+
+  const handleStageMouseEnter = () => {
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      setZoomActive(true);
+      playPencilStroke(false);
+    }
+  };
+
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!zoomActive) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomPos({ x, y });
+  };
+
+  const handleStageMouseLeave = () => {
+    setZoomActive(false);
+    setZoomPos({ x: 50, y: 50 });
   };
 
   return (
@@ -70,8 +96,11 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
 
         <button
           type="button"
-          className="retratos-stage-trigger"
+          className={`retratos-stage-trigger ${zoomActive ? 'zooming' : ''}`}
           onClick={() => onOpenLightbox(activeUrl)}
+          onMouseEnter={handleStageMouseEnter}
+          onMouseMove={handleStageMouseMove}
+          onMouseLeave={handleStageMouseLeave}
           aria-label={`Ampliar ${label.toLowerCase()} ${safeIdx + 1} de ${total}`}
         >
           <img
@@ -79,9 +108,25 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
             src={activeUrl}
             alt={`${label} ${safeIdx + 1}`}
             className="retratos-stage-img"
+            style={
+              zoomActive
+                ? {
+                    transform: 'scale(1.85)',
+                    transformOrigin: `${zoomPos.x.toFixed(1)}% ${zoomPos.y.toFixed(1)}%`,
+                  }
+                : undefined
+            }
           />
           <span className="retratos-expand-hint">
-            <Maximize2 size={14} /> Ampliar
+            {zoomActive ? (
+              <>
+                <ZoomIn size={14} /> Zoom detalle · Clic para pantalla completa
+              </>
+            ) : (
+              <>
+                <Maximize2 size={14} /> Ampliar
+              </>
+            )}
           </span>
         </button>
 
@@ -126,14 +171,25 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
       {total > 1 && (
         <div className="retratos-filmstrip" role="tablist" aria-label="Seleccionar retrato">
           {imagenes.map((url, idx) => (
-            <button
+              <button
               key={`${url}-${idx}`}
               type="button"
               role="tab"
               aria-selected={idx === safeIdx}
               className={`retratos-thumb ${idx === safeIdx ? 'active' : ''}`}
-              onClick={() => setActiveIdx(idx)}
-              aria-label={`Ver retrato ${idx + 1}`}
+              onClick={() => {
+                playBubblePop('soft');
+                setActiveIdx(idx);
+              }}
+              onMouseEnter={() => {
+                if (
+                  typeof window !== 'undefined' &&
+                  window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                ) {
+                  playPencilStroke(true);
+                }
+              }}
+              aria-label={`Ver ${label.toLowerCase()} ${idx + 1}`}
             >
               <img src={url} alt={`Miniatura retrato ${idx + 1}`} loading="lazy" />
             </button>
