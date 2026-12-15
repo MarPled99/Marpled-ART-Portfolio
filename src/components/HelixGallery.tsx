@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { SpiralItem } from '../types/database';
+import { KineticText } from './KineticText';
 import './HelixGallery.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -268,9 +269,14 @@ export const HelixGallery: React.FC = () => {
 
         {/* Texto flotante central */}
         <div className="helix-overlay-center">
-          <span className="helix-eyebrow">MarPled · Mar Pled Arte</span>
+          <span className="helix-eyebrow">
+            <KineticText text="MarPled · Mar Pled Arte" variant="subtitle" />
+          </span>
           <h1 className="helix-headline">
-            Bienvenido al mundo artístico de Marco Pilaguano.
+            <KineticText
+              text="Bienvenido al mundo artístico de Marco Pilaguano."
+              variant="hero"
+            />
           </h1>
         </div>
 

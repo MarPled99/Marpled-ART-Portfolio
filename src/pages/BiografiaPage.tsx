@@ -2,6 +2,7 @@ import React from 'react';
 import { FileDown, Instagram, Mail, MapPin, MessageCircle } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { KineticText } from '../components/KineticText';
 
 const TikTokIcon: React.FC<{ size?: number }> = ({ size = 18 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -24,9 +25,11 @@ export const BiografiaPage: React.FC = () => {
   return (
     <main className="page-shell">
       <div className="container">
-        <span className="eyebrow">Perfil Artístico</span>
+        <span className="eyebrow">
+          <KineticText text="Perfil Artístico" variant="subtitle" />
+        </span>
         <h1 className="section-title" style={{ marginTop: '0.55rem', marginBottom: '2.5rem' }}>
-          Marco Pilaguano (MarPled)
+          <KineticText text="Marco Pilaguano (MarPled)" variant="title" />
         </h1>
 
         <div
@@ -135,7 +138,9 @@ export const BiografiaPage: React.FC = () => {
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <span className="eyebrow">Formación &amp; Hitos</span>
+              <span className="eyebrow">
+                <KineticText text="Formación & Hitos" variant="subtitle" />
+              </span>
               <ul
                 style={{
                   listStyle: 'none',

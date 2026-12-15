@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
+import { KineticText } from '../components/KineticText';
 import './ProyectosPage.css';
 
 function isVideoMedia(url: string): boolean {
@@ -93,9 +94,11 @@ export const ProyectosPage: React.FC = () => {
   return (
     <main className="page-shell">
       <div className="container">
-        <span className="eyebrow">Archivo Curatorial</span>
+        <span className="eyebrow">
+          <KineticText text="Archivo Curatorial" variant="subtitle" />
+        </span>
         <h1 className="section-title" style={{ marginTop: '0.55rem' }}>
-          Proyectos
+          <KineticText text="Proyectos" variant="title" />
         </h1>
 
         {/* Selector escalable de proyectos desde Supabase */}
@@ -167,7 +170,7 @@ export const ProyectosPage: React.FC = () => {
                   lineHeight: 1.08,
                 }}
               >
-                {activeProyecto.titulo}
+                <KineticText text={activeProyecto.titulo} variant="title" />
               </h2>
               <p
                 style={{
@@ -177,7 +180,7 @@ export const ProyectosPage: React.FC = () => {
                   fontWeight: 400,
                 }}
               >
-                {activeProyecto.subtitulo}
+                <KineticText text={activeProyecto.subtitulo} variant="subtitle" />
               </p>
             </div>
           </div>
@@ -185,7 +188,9 @@ export const ProyectosPage: React.FC = () => {
 
         {/* 2. TEXTO EXPLICATIVO EDITABLE DEBAJO DE LA ESCENA */}
         <section className="proyecto-editorial-box" aria-label="Texto conceptual del proyecto">
-          <span className="eyebrow">Texto Conceptual</span>
+          <span className="eyebrow">
+            <KineticText text="Texto Conceptual" variant="subtitle" />
+          </span>
           {paragraphs.map((text, idx) => (
             <p
               key={idx}
@@ -248,9 +253,14 @@ export const ProyectosPage: React.FC = () => {
             <div>
               {activeDisciplina ? (
                 <div className="disciplina-header">
-                  <span className="eyebrow">Disciplina · {activeProyecto.titulo}</span>
+                  <span className="eyebrow">
+                    <KineticText
+                      text={`Disciplina · ${activeProyecto.titulo}`}
+                      variant="subtitle"
+                    />
+                  </span>
                   <h3 style={{ fontSize: '1.5rem', fontWeight: 400, marginTop: '0.3rem' }}>
-                    {activeDisciplina.nombre}
+                    <KineticText text={activeDisciplina.nombre} variant="subtitle" />
                   </h3>
                   {activeDisciplina.descripcion && (
                     <p

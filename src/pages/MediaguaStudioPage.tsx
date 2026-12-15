@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FormularioRefuerzoEscolar } from '../components/FormularioRefuerzoEscolar';
 import { FormularioTalleresArte } from '../components/FormularioTalleresArte';
+import { KineticText } from '../components/KineticText';
 import { useSiteData } from '../context/SiteDataContext';
 import { MEDIAGUA_ESPACIO_IMAGENES } from '../data/mockData';
 import { formatUsd } from '../lib/supabase';
@@ -80,10 +81,13 @@ export const MediaguaStudioPage: React.FC = () => {
 
           <div style={{ maxWidth: '72ch' }}>
             <span className="eyebrow">
-              Valle del Sur, Sureste de Quito · Refugio Artístico Emergente
+              <KineticText
+                text="Valle del Sur, Sureste de Quito · Refugio Artístico Emergente"
+                variant="subtitle"
+              />
             </span>
             <h1 className="section-title" style={{ marginTop: '0.55rem' }}>
-              Mediagua Studio
+              <KineticText text="Mediagua Studio" variant="title" />
             </h1>
             <p
               className="section-lead"
@@ -226,9 +230,11 @@ export const MediaguaStudioPage: React.FC = () => {
 
         {/* Cursos y Talleres (3 modalidades principales: Permanentes, Vacacional y Refuerzo Escolar) */}
         <section id="cursos" style={{ scrollMarginTop: '96px', marginBottom: '4rem' }}>
-          <span className="eyebrow">Formación Artística</span>
+          <span className="eyebrow">
+            <KineticText text="Formación Artística" variant="subtitle" />
+          </span>
           <h2 className="section-title" style={{ marginTop: '0.45rem', marginBottom: '2rem' }}>
-            Cursos y Talleres
+            <KineticText text="Cursos y Talleres" variant="title" />
           </h2>
 
           <div
@@ -278,7 +284,9 @@ export const MediaguaStudioPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 style={{ fontSize: '1.3rem', fontWeight: 500 }}>{taller.titulo}</h3>
+                  <h3 style={{ fontSize: '1.3rem', fontWeight: 500 }}>
+                    <KineticText text={taller.titulo} variant="subtitle" />
+                  </h3>
                   <p style={{ fontSize: '0.91rem', color: 'var(--ink-secondary)', lineHeight: 1.65 }}>
                     {taller.descripcion}
                   </p>
@@ -346,12 +354,14 @@ export const MediaguaStudioPage: React.FC = () => {
           }}
         >
           <div style={{ marginBottom: '2rem' }}>
-            <span className="eyebrow">Registro en Línea · Mediagua Studio</span>
+            <span className="eyebrow">
+              <KineticText text="Registro en Línea · Mediagua Studio" variant="subtitle" />
+            </span>
             <h2
               className="section-title"
               style={{ marginTop: '0.45rem', fontSize: 'clamp(1.7rem, 3vw, 2.5rem)' }}
             >
-              Formularios de Inscripción
+              <KineticText text="Formularios de Inscripción" variant="title" />
             </h2>
             <p style={{ color: 'var(--ink-secondary)', marginTop: '0.6rem', maxWidth: '68ch' }}>
               Cada modalidad cuenta con su propio formulario independiente. Selecciona la modalidad
@@ -402,9 +412,14 @@ export const MediaguaStudioPage: React.FC = () => {
 
         {/* Galería interactiva completa del espacio y talleres (abrir uno por uno) */}
         <section>
-          <span className="eyebrow">El Espacio y Los Talleres</span>
+          <span className="eyebrow">
+            <KineticText text="El Espacio y Los Talleres" variant="subtitle" />
+          </span>
           <h2 style={{ fontSize: '1.7rem', fontWeight: 400, marginTop: '0.4rem', marginBottom: '0.5rem' }}>
-            Galería de Mediagua Studio ({MEDIAGUA_ESPACIO_IMAGENES.length} registros)
+            <KineticText
+              text={`Galería de Mediagua Studio (${MEDIAGUA_ESPACIO_IMAGENES.length} registros)`}
+              variant="title"
+            />
           </h2>
           <p style={{ color: 'var(--ink-secondary)', fontSize: '0.92rem', marginBottom: '1.35rem' }}>
             Haz clic en cualquier fotografía o video para abrir la galería y recorrerla uno por uno.

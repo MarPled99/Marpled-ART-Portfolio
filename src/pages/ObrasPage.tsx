@@ -14,6 +14,7 @@ import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl, formatUsd } from '../lib/supabase';
 import { fetchObrasFromSupabase } from '../services/supabaseService';
 import { CategoriaObra, Obra } from '../types/database';
+import { KineticText } from '../components/KineticText';
 import './ObrasPage.css';
 
 const CATEGORY_LABELS: Record<'todas' | CategoriaObra, string> = {
@@ -165,13 +166,17 @@ export const ObrasPage: React.FC = () => {
       <div className="container">
         <header className="catalog-header">
           <div>
-            <span className="eyebrow">Catálogo Museístico</span>
+            <span className="eyebrow">
+              <KineticText text="Catálogo Museístico" variant="subtitle" />
+            </span>
             <h1 className="section-title" style={{ marginTop: '0.6rem' }}>
-              {CATEGORY_LABELS[activeCategory]}
+              <KineticText text={CATEGORY_LABELS[activeCategory]} variant="title" />
             </h1>
             <p className="section-lead" style={{ marginTop: '0.75rem' }}>
-              Obra original en pintura, dibujo, grabado y prints en ediciones únicas y seriadas.
-              Todos los precios están expresados en dólares estadounidenses (USD).
+              <KineticText
+                text="Obra original en pintura, dibujo, grabado y prints en ediciones únicas y seriadas. Todos los precios están expresados en dólares estadounidenses (USD)."
+                variant="subtitle"
+              />
             </p>
           </div>
           <label
@@ -293,7 +298,9 @@ export const ObrasPage: React.FC = () => {
                     {obra.categoria} · {obra.anio}
                     {obra.es_seriada ? ` · Edición (${obra.stock} disp.)` : ' · Pieza única'}
                   </span>
-                  <h2 className="obra-card-title">{obra.titulo}</h2>
+                  <h2 className="obra-card-title">
+                    <KineticText text={obra.titulo} variant="subtitle" />
+                  </h2>
                   <p className="obra-card-tech">
                     {obra.tecnica} — {obra.dimensiones}
                   </p>

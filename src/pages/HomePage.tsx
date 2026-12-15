@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { HelixGallery } from '../components/HelixGallery';
+import { KineticText } from '../components/KineticText';
 import { useSiteData } from '../context/SiteDataContext';
 
 export const HomePage: React.FC = () => {
@@ -40,16 +41,23 @@ export const HomePage: React.FC = () => {
             className="statement-grid"
           >
             <div>
-              <span className="eyebrow">Statement</span>
+              <span className="eyebrow">
+                <KineticText text="Statement" variant="subtitle" />
+              </span>
               <h2
                 className="section-title"
                 style={{ marginTop: '0.85rem', marginBottom: '1.25rem' }}
               >
-                Surrealismo social desde el sur de Quito.
+                <KineticText
+                  text="Surrealismo social desde el sur de Quito."
+                  variant="title"
+                />
               </h2>
               <p style={{ color: 'var(--ink-secondary)', fontSize: '0.94rem' }}>
-                Pintura, dibujo, grabado, fotomontaje e intervenciones urbanas en diálogo con la
-                memoria, el territorio y la condición humana.
+                <KineticText
+                  text="Pintura, dibujo, grabado, fotomontaje e intervenciones urbanas en diálogo con la memoria, el territorio y la condición humana."
+                  variant="subtitle"
+                />
               </p>
 
               <div
@@ -175,7 +183,7 @@ export const HomePage: React.FC = () => {
                     fontWeight: 500,
                   }}
                 >
-                  {card.title}
+                  <KineticText text={card.title} variant="subtitle" />
                   <ArrowUpRight size={17} color="var(--petrol-glow)" />
                 </div>
                 <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>

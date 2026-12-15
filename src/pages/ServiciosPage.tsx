@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { CotizadorRetratos } from '../components/CotizadorRetratos';
+import { KineticText } from '../components/KineticText';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl } from '../lib/supabase';
 import { fetchServiciosFromSupabase } from '../services/supabaseService';
@@ -51,13 +52,17 @@ export const ServiciosPage: React.FC = () => {
   return (
     <main className="page-shell">
       <div className="container">
-        <span className="eyebrow">Encargos y Producción</span>
+        <span className="eyebrow">
+          <KineticText text="Encargos y Producción" variant="subtitle" />
+        </span>
         <h1 className="section-title" style={{ marginTop: '0.55rem' }}>
-          Servicios Artísticos
+          <KineticText text="Servicios Artísticos" variant="title" />
         </h1>
         <p className="section-lead" style={{ marginTop: '0.8rem', marginBottom: '2.5rem' }}>
-          Murales de gran formato, retratos por encargo, tatuajes personalizados de autor y
-          digitalización de cintas VHS. Cotiza directamente por WhatsApp.
+          <KineticText
+            text="Murales de gran formato, retratos por encargo, tatuajes personalizados de autor y digitalización de cintas VHS. Cotiza directamente por WhatsApp."
+            variant="subtitle"
+          />
         </p>
 
         {/* Mensaje amigable si falla la conexión con Supabase */}
@@ -154,7 +159,9 @@ export const ServiciosPage: React.FC = () => {
                   }}
                 >
                   <div style={{ maxWidth: '64ch' }}>
-                    <span className="eyebrow">Servicio</span>
+                    <span className="eyebrow">
+                      <KineticText text="Servicio" variant="subtitle" />
+                    </span>
                     <h2
                       style={{
                         fontSize: 'clamp(1.6rem, 3vw, 2.35rem)',
@@ -162,7 +169,7 @@ export const ServiciosPage: React.FC = () => {
                         marginTop: '0.35rem',
                       }}
                     >
-                      {servicio.nombre}
+                      <KineticText text={servicio.nombre} variant="title" />
                     </h2>
                     <p
                       style={{
