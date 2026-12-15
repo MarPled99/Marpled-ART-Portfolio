@@ -17,6 +17,9 @@ export interface Obra {
   tecnica: string;
   soporte: string;
   dimensiones: string;
+  enmarcado?: boolean;
+  dimensiones_con_marco?: string | null;
+  precio_con_marco?: number | null;
   serie?: string | null;
   precio: number | null;
   estado: EstadoObra;

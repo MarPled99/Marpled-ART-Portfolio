@@ -38,6 +38,9 @@ const EMPTY_OBRA: Omit<Obra, 'id'> = {
   tecnica: '',
   soporte: '',
   dimensiones: '',
+  enmarcado: false,
+  dimensiones_con_marco: '',
+  precio_con_marco: null,
   serie: '',
   precio: 200,
   estado: 'disponible',
@@ -202,6 +205,12 @@ export const AdminPage: React.FC = () => {
         cleanForm.precio === null || cleanForm.precio === undefined || Number.isNaN(Number(cleanForm.precio))
           ? null
           : Number(cleanForm.precio),
+      precio_con_marco:
+        cleanForm.precio_con_marco === null ||
+        cleanForm.precio_con_marco === undefined ||
+        Number.isNaN(Number(cleanForm.precio_con_marco))
+          ? null
+          : Number(cleanForm.precio_con_marco),
       imagenes_detalle: detalles,
       stock: cleanForm.es_seriada
         ? Math.max(0, Number(cleanForm.stock))
@@ -691,14 +700,28 @@ export const AdminPage: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
-                  <label className="form-label">Dimensiones</label>
+                  <label className="form-label">Medidas sin marco</label>
                   <input
                     className="form-input"
                     value={obraForm.dimensiones}
                     onChange={(e) => setObraForm({ ...obraForm, dimensiones: e.target.value })}
-                    placeholder="60 × 80 cm"
+                    placeholder="Ej. 50 × 70 cm"
                   />
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Medidas con marco</label>
+                  <input
+                    className="form-input"
+                    value={obraForm.dimensiones_con_marco ?? ''}
+                    onChange={(e) =>
+                      setObraForm({ ...obraForm, dimensiones_con_marco: e.target.value })
+                    }
+                    placeholder="Ej. 62 × 82 cm (opcional)"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
                   <label className="form-label">Precio (USD)</label>
                   <input
@@ -712,6 +735,21 @@ export const AdminPage: React.FC = () => {
                       })
                     }
                     placeholder="Vacío = Consultar"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Precio con marco (opcional)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    value={obraForm.precio_con_marco ?? ''}
+                    onChange={(e) =>
+                      setObraForm({
+                        ...obraForm,
+                        precio_con_marco: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    placeholder="Solo si ofrece marco extra"
                   />
                 </div>
               </div>
@@ -745,7 +783,15 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '1rem', fontSize: '0.86rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.15rem', marginBottom: '1rem', fontSize: '0.86rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(obraForm.enmarcado)}
+                    onChange={(e) => setObraForm({ ...obraForm, enmarcado: e.target.checked })}
+                  />
+                  Enmarcado
+                </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"

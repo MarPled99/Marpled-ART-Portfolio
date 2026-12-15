@@ -44,6 +44,7 @@ export const ObrasPage: React.FC = () => {
   const [selectedObra, setSelectedObra] = useState<Obra | null>(null);
   const [activeImage, setActiveImage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
+  const [wantFrameOption, setWantFrameOption] = useState<boolean>(false);
 
   const loadObras = useCallback(async () => {
     setLoadingObras(true);
@@ -88,6 +89,7 @@ export const ObrasPage: React.FC = () => {
     setSelectedObra(obra);
     setActiveImage(obra.imagen_principal);
     setQuantity(1);
+    setWantFrameOption(false);
     setOrderFeedback(null);
     setSearchParams({ obra: obra.id });
   };
@@ -106,18 +108,29 @@ export const ObrasPage: React.FC = () => {
     setSubmitting(true);
     setOrderFeedback(null);
 
+    const activePrice =
+      !selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco
+        ? selectedObra.precio_con_marco
+        : selectedObra.precio;
+
     try {
       await registrarPedido({
         obra_id: selectedObra.id,
         obra_titulo: selectedObra.titulo,
         cantidad: quantity,
-        precio_unitario: selectedObra.precio,
+        precio_unitario: activePrice,
         nombre_cliente: nombreCliente.trim(),
         contacto_cliente: contactoCliente.trim(),
         ciudad: ciudad.trim(),
       });
 
-      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${selectedObra.dimensiones}) - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
+      const frameNote = selectedObra.enmarcado
+        ? ' (Ya enmarcada)'
+        : wantFrameOption && selectedObra.precio_con_marco
+        ? ' (Con marco opcional)'
+        : '';
+
+      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${selectedObra.dimensiones})${frameNote} - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
       const waUrl = buildWhatsAppUrl(config.whatsapp_numero, waMessage);
 
       setOrderFeedback(
@@ -355,8 +368,34 @@ export const ObrasPage: React.FC = () => {
                   {selectedObra.titulo}
                 </h2>
                 <div style={{ fontSize: '1.35rem', fontWeight: 600, color: '#9be8e0', marginTop: '0.55rem' }}>
-                  {formatUsd(selectedObra.precio)}
+                  {formatUsd(
+                    !selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco
+                      ? selectedObra.precio_con_marco
+                      : selectedObra.precio
+                  )}
                 </div>
+
+                {/* Selector opcional Con / Sin marco si la obra no está ya enmarcada y tiene precio con marco */}
+                {!selectedObra.enmarcado && selectedObra.precio_con_marco ? (
+                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className={`filter-pill ${!wantFrameOption ? 'active' : ''}`}
+                      style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
+                      onClick={() => setWantFrameOption(false)}
+                    >
+                      Sin marco ({formatUsd(selectedObra.precio)})
+                    </button>
+                    <button
+                      type="button"
+                      className={`filter-pill ${wantFrameOption ? 'active' : ''}`}
+                      style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
+                      onClick={() => setWantFrameOption(true)}
+                    >
+                      Con marco ({formatUsd(selectedObra.precio_con_marco)})
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               <div className="ficha-specs">
@@ -373,9 +412,21 @@ export const ObrasPage: React.FC = () => {
                   <div className="spec-value">{selectedObra.soporte}</div>
                 </div>
                 <div>
-                  <div className="spec-label">Dimensiones</div>
-                  <div className="spec-value">{selectedObra.dimensiones}</div>
+                  <div className="spec-label">Medidas (sin marco)</div>
+                  <div className="spec-value">{selectedObra.dimensiones || 'Por confirmar'}</div>
                 </div>
+                <div>
+                  <div className="spec-label">Enmarcado</div>
+                  <div className="spec-value">
+                    {selectedObra.enmarcado ? 'Sí (Incluye marco)' : 'No (Sin marco)'}
+                  </div>
+                </div>
+                {(selectedObra.enmarcado || wantFrameOption) && selectedObra.dimensiones_con_marco && (
+                  <div>
+                    <div className="spec-label">Medidas con marco</div>
+                    <div className="spec-value">{selectedObra.dimensiones_con_marco}</div>
+                  </div>
+                )}
                 {selectedObra.serie && (
                   <div>
                     <div className="spec-label">Serie</div>
