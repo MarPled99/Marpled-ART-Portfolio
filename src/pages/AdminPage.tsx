@@ -120,6 +120,7 @@ export const AdminPage: React.FC = () => {
   const [inscripcionesLive, setInscripcionesLive] = useState<InscripcionTaller[]>([]);
 
   // Formularios
+  const [adminObraFilter, setAdminObraFilter] = useState<'todas' | CategoriaObra>('todas');
   const [editingObraId, setEditingObraId] = useState<string | null>(null);
   const [obraForm, setObraForm] = useState<Omit<Obra, 'id'>>(EMPTY_OBRA);
   const [obraDetallesText, setObraDetallesText] = useState('');
@@ -1174,77 +1175,162 @@ export const AdminPage: React.FC = () => {
               </div>
             </form>
 
-            {/* Listado de obras */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {obras.map((o) => (
-                <div
-                  key={o.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '1rem',
-                    padding: '0.85rem 1rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'rgba(12, 18, 18, 0.8)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <img
-                    src={o.imagen_principal}
-                    alt={o.titulo}
-                    style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 6 }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {o.titulo}
+            {/* Listado de obras organizado en subsecciones (Dibujos, Pinturas, Grabados y Prints) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {(
+                  [
+                    { key: 'todas', label: 'Todas' },
+                    { key: 'dibujo', label: 'Dibujos' },
+                    { key: 'pintura', label: 'Pinturas' },
+                    { key: 'grabado', label: 'Grabados' },
+                    { key: 'prints', label: 'Prints' },
+                  ] as const
+                ).map((sub) => {
+                  const count =
+                    sub.key === 'todas'
+                      ? obras.length
+                      : obras.filter((o) => o.categoria === sub.key).length;
+                  return (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      className={`filter-pill ${adminObraFilter === sub.key ? 'active' : ''}`}
+                      style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }}
+                      onClick={() => setAdminObraFilter(sub.key)}
+                    >
+                      {sub.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(
+                [
+                  { key: 'dibujo', label: 'Dibujos' },
+                  { key: 'pintura', label: 'Pinturas' },
+                  { key: 'grabado', label: 'Grabados' },
+                  { key: 'prints', label: 'Prints' },
+                ] as const
+              )
+                .filter((sec) => adminObraFilter === 'todas' || adminObraFilter === sec.key)
+                .map((sec) => {
+                  const items = obras.filter((o) => o.categoria === sec.key);
+                  return (
+                    <div
+                      key={sec.key}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '0.45rem 0.25rem',
+                          borderBottom: '1px solid var(--border-petrol)',
+                        }}
+                      >
+                        <span className="eyebrow" style={{ fontSize: '0.72rem' }}>
+                          {sec.label}
+                        </span>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                          {items.length} {items.length === 1 ? 'obra' : 'obras'}
+                        </span>
+                      </div>
+
+                      {items.length === 0 ? (
+                        <p style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', padding: '0.4rem 0.25rem' }}>
+                          No hay obras en {sec.label.toLowerCase()} todavía.
+                        </p>
+                      ) : (
+                        items.map((o) => (
+                          <div
+                            key={o.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '1rem',
+                              padding: '0.85rem 1rem',
+                              borderRadius: 'var(--radius-md)',
+                              background:
+                                editingObraId === o.id
+                                  ? 'rgba(15, 61, 62, 0.35)'
+                                  : 'rgba(12, 18, 18, 0.8)',
+                              border:
+                                editingObraId === o.id
+                                  ? '1px solid var(--petrol-glow)'
+                                  : '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            <img
+                              src={o.imagen_principal}
+                              alt={o.titulo}
+                              style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 6 }}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 500,
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {o.titulo}
+                              </div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                                {formatUsd(o.precio)} · Stock: {o.stock}
+                                {o.enmarcado ? ' · Enmarcado' : ''}
+                                {o.mostrar_en_espiral ? ' · ★ Espiral' : ''}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className={`badge ${
+                                o.estado === 'disponible' ? 'badge-disponible' : 'badge-vendido'
+                              }`}
+                              onClick={() => handleQuickToggleEstado(o)}
+                              title="Clic para alternar Disponible / Vendido"
+                            >
+                              {o.estado}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                              onClick={() => {
+                                setEditingObraId(o.id);
+                                const { id: _id, created_at: _ca, ...rest } = o;
+                                const initialMedidas =
+                                  o.categoria === 'prints' &&
+                                  (!o.print_medidas || o.print_medidas.length === 0)
+                                    ? DEFAULT_PRINT_MEDIDAS.map((m) => ({ ...m }))
+                                    : o.print_medidas || [];
+                                setObraForm({
+                                  ...rest,
+                                  print_medidas: initialMedidas,
+                                  print_papeles: o.print_papeles || [],
+                                });
+                                setObraDetallesText((o.imagenes_detalle || []).join('\n'));
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              onClick={() => handleDeleteObra(o.id)}
+                              aria-label="Eliminar obra"
+                            >
+                              <Trash2 size={16} color="#f87171" />
+                            </button>
+                          </div>
+                        ))
+                      )}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                      {o.categoria} · {formatUsd(o.precio)} · Stock: {o.stock}
-                      {o.mostrar_en_espiral ? ' · ★ Espiral' : ''}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={`badge ${
-                      o.estado === 'disponible' ? 'badge-disponible' : 'badge-vendido'
-                    }`}
-                    onClick={() => handleQuickToggleEstado(o)}
-                    title="Clic para alternar Disponible / Vendido"
-                  >
-                    {o.estado}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
-                    onClick={() => {
-                      setEditingObraId(o.id);
-                      const { id: _id, created_at: _ca, ...rest } = o;
-                      const initialMedidas =
-                        o.categoria === 'prints' && (!o.print_medidas || o.print_medidas.length === 0)
-                          ? DEFAULT_PRINT_MEDIDAS.map((m) => ({ ...m }))
-                          : o.print_medidas || [];
-                      setObraForm({
-                        ...rest,
-                        print_medidas: initialMedidas,
-                        print_papeles: o.print_papeles || [],
-                      });
-                      setObraDetallesText((o.imagenes_detalle || []).join('\n'));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => handleDeleteObra(o.id)}
-                    aria-label="Eliminar obra"
-                  >
-                    <Trash2 size={16} color="#f87171" />
-                  </button>
-                </div>
-              ))}
+                  );
+                })}
             </div>
           </div>
         )}
