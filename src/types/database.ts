@@ -18,6 +18,8 @@ export interface PrintMedidaOption {
 export interface PrintPapelOption {
   nombre: string;
   imagen: string;
+  medida?: string | null;
+  precio?: number | null;
   precio_extra?: number | null;
 }
 

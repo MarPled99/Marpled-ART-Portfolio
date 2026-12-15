@@ -133,6 +133,9 @@ export const ObrasPage: React.FC = () => {
     if (!selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco) {
       return selectedObra.precio_con_marco;
     }
+    if (chosenPrintPapel?.precio !== null && chosenPrintPapel?.precio !== undefined) {
+      return Number(chosenPrintPapel.precio);
+    }
     const basePrice =
       chosenPrintMedida?.precio !== null && chosenPrintMedida?.precio !== undefined
         ? chosenPrintMedida.precio
@@ -144,7 +147,10 @@ export const ObrasPage: React.FC = () => {
 
   const effectivePrice = computeEffectivePrice();
   const effectiveDimensiones =
-    chosenPrintMedida?.medida || selectedObra?.dimensiones || 'Por confirmar';
+    chosenPrintPapel?.medida?.trim() ||
+    chosenPrintMedida?.medida ||
+    selectedObra?.dimensiones ||
+    'Por confirmar';
   const effectiveSoporte = chosenPrintPapel?.nombre || selectedObra?.soporte || '';
 
   const handleConfirmPurchase = async (e: React.FormEvent) => {
@@ -488,11 +494,11 @@ export const ObrasPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Selector de Calidad / Tipo de Papel para Prints (cambia la imagen automáticamente) */}
+                {/* Selector de Calidad / Tipo de Papel o Edición Especial para Prints */}
                 {activePrintPapeles.length > 0 && (
                   <div style={{ marginTop: '0.85rem' }}>
                     <div className="spec-label" style={{ marginBottom: '0.45rem' }}>
-                      Calidad / Tipo de papel
+                      Papel / Edición especial
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                       {activePrintPapeles.map((papel, idx) => (
@@ -507,7 +513,12 @@ export const ObrasPage: React.FC = () => {
                           }}
                         >
                           {papel.nombre}
-                          {papel.precio_extra ? ` (+${formatUsd(papel.precio_extra)})` : ''}
+                          {papel.medida?.trim() ? ` · ${papel.medida}` : ''}
+                          {papel.precio !== null && papel.precio !== undefined
+                            ? ` (${formatUsd(papel.precio)})`
+                            : papel.precio_extra
+                            ? ` (+${formatUsd(papel.precio_extra)})`
+                            : ''}
                         </button>
                       ))}
                     </div>

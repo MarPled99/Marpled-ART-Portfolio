@@ -224,11 +224,16 @@ export const AdminPage: React.FC = () => {
         : [];
 
     const cleanedPrintPapeles: PrintPapelOption[] =
-      cleanForm.categoria === 'prints'
+      cleanForm.categoria.toLowerCase() === 'prints'
         ? (cleanForm.print_papeles || [])
             .map((p) => ({
               nombre: p.nombre.trim(),
               imagen: p.imagen.trim(),
+              medida: p.medida ? p.medida.trim() : '',
+              precio:
+                p.precio === null || p.precio === undefined || Number.isNaN(Number(p.precio))
+                  ? null
+                  : Number(p.precio),
               precio_extra:
                 p.precio_extra === null ||
                 p.precio_extra === undefined ||
@@ -725,6 +730,299 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Configuración destacada para PRINTS: múltiples medidas + calidades de papel / ediciones especiales */}
+              {obraForm.categoria.toLowerCase() === 'prints' && (
+                <div
+                  style={{
+                    marginBottom: '1.15rem',
+                    padding: '1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(15, 61, 62, 0.28)',
+                    border: '1px solid var(--petrol-glow)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1rem',
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        marginBottom: '0.55rem',
+                      }}
+                    >
+                      <span className="eyebrow" style={{ fontSize: '0.72rem' }}>
+                        Medidas y Precios del Print
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.25rem 0.65rem', fontSize: '0.74rem' }}
+                        onClick={() =>
+                          setObraForm({
+                            ...obraForm,
+                            print_medidas: [
+                              ...(obraForm.print_medidas && obraForm.print_medidas.length > 0
+                                ? obraForm.print_medidas
+                                : DEFAULT_PRINT_MEDIDAS),
+                              { medida: '', disponible: true, precio: null },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus size={13} /> Agregar medida
+                      </button>
+                    </div>
+                    <p style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
+                      Marca la casilla de las medidas disponibles y coloca el precio (USD) de cada
+                      medida. Solo las medidas marcadas se mostrarán al público.
+                    </p>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '24px 1fr 105px 28px',
+                        gap: '0.45rem',
+                        fontSize: '0.7rem',
+                        color: 'var(--ink-muted)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                        marginBottom: '0.3rem',
+                      }}
+                    >
+                      <span>Ver</span>
+                      <span>Medida</span>
+                      <span>Precio (USD)</span>
+                      <span />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {(obraForm.print_medidas && obraForm.print_medidas.length > 0
+                        ? obraForm.print_medidas
+                        : DEFAULT_PRINT_MEDIDAS
+                      ).map((item, idx, list) => (
+                        <div
+                          key={idx}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '24px 1fr 105px 28px',
+                            gap: '0.45rem',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(item.disponible)}
+                            title="Mostrar esta medida al público"
+                            style={{ accentColor: '#2ea399', width: 16, height: 16, cursor: 'pointer' }}
+                            onChange={(e) => {
+                              const next = list.map((m, i) =>
+                                i === idx ? { ...m, disponible: e.target.checked } : { ...m }
+                              );
+                              setObraForm({ ...obraForm, print_medidas: next });
+                            }}
+                          />
+                          <input
+                            className="form-input"
+                            style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
+                            value={item.medida}
+                            placeholder={`Ej. ${idx === 0 ? '20 × 30 cm' : idx === 1 ? '30 × 40 cm' : '40 × 50 cm'}`}
+                            onChange={(e) => {
+                              const next = list.map((m, i) =>
+                                i === idx ? { ...m, medida: e.target.value } : { ...m }
+                              );
+                              setObraForm({ ...obraForm, print_medidas: next });
+                            }}
+                          />
+                          <input
+                            type="number"
+                            className="form-input"
+                            style={{ padding: '0.45rem 0.55rem', fontSize: '0.84rem' }}
+                            value={item.precio ?? ''}
+                            placeholder="USD"
+                            title="Precio opcional para esta medida"
+                            onChange={(e) => {
+                              const val = e.target.value === '' ? null : Number(e.target.value);
+                              const next = list.map((m, i) =>
+                                i === idx ? { ...m, precio: val } : { ...m }
+                              );
+                              setObraForm({ ...obraForm, print_medidas: next });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            aria-label="Eliminar medida"
+                            onClick={() => {
+                              const next = list.filter((_, i) => i !== idx);
+                              setObraForm({ ...obraForm, print_medidas: next });
+                            }}
+                          >
+                            <Trash2 size={14} color="#f87171" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Calidades de Papel / Ediciones Especiales con medida, precio e imagen propia */}
+                  <div style={{ borderTop: '1px solid rgba(245, 242, 235, 0.14)', paddingTop: '0.9rem' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        marginBottom: '0.55rem',
+                      }}
+                    >
+                      <span className="eyebrow" style={{ fontSize: '0.72rem' }}>
+                        Papeles / Ediciones Especiales
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.25rem 0.65rem', fontSize: '0.74rem' }}
+                        onClick={() =>
+                          setObraForm({
+                            ...obraForm,
+                            print_papeles: [
+                              ...(obraForm.print_papeles || []),
+                              { nombre: '', imagen: '', medida: '', precio: null, precio_extra: null },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus size={13} /> Agregar edición / papel
+                      </button>
+                    </div>
+                    <p style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', marginBottom: '0.7rem' }}>
+                      Agrega otros tipos de papel o ediciones especiales de esta misma ilustración con
+                      su propia medida, precio y fotografía. Al elegirla en la web, la imagen y el
+                      precio cambiarán automáticamente.
+                    </p>
+
+                    {(obraForm.print_papeles || []).length === 0 ? (
+                      <div
+                        style={{
+                          fontSize: '0.78rem',
+                          color: 'var(--ink-muted)',
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'rgba(6, 10, 10, 0.45)',
+                        }}
+                      >
+                        Sin ediciones especiales ni papeles extra todavía. Pulsa «Agregar edición /
+                        papel» para añadir uno.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        {(obraForm.print_papeles || []).map((papel, pIdx) => (
+                          <div
+                            key={pIdx}
+                            style={{
+                              padding: '0.8rem',
+                              borderRadius: 'var(--radius-sm)',
+                              background: 'rgba(6, 10, 10, 0.72)',
+                              border: '1px solid rgba(245, 242, 235, 0.14)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.55rem',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr auto',
+                                gap: '0.5rem',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <input
+                                className="form-input"
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
+                                value={papel.nombre}
+                                placeholder="Nombre del papel o edición (ej. Papel Algodón 310g / Edición Especial)"
+                                onChange={(e) => {
+                                  const next = (obraForm.print_papeles || []).map((p, i) =>
+                                    i === pIdx ? { ...p, nombre: e.target.value } : p
+                                  );
+                                  setObraForm({ ...obraForm, print_papeles: next });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                aria-label="Eliminar edición o papel"
+                                onClick={() => {
+                                  const next = (obraForm.print_papeles || []).filter(
+                                    (_, i) => i !== pIdx
+                                  );
+                                  setObraForm({ ...obraForm, print_papeles: next });
+                                }}
+                              >
+                                <Trash2 size={14} color="#f87171" />
+                              </button>
+                            </div>
+
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 120px',
+                                gap: '0.5rem',
+                              }}
+                            >
+                              <input
+                                className="form-input"
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
+                                value={papel.medida ?? ''}
+                                placeholder="Medida propia (opcional, ej. 35 × 50 cm)"
+                                onChange={(e) => {
+                                  const next = (obraForm.print_papeles || []).map((p, i) =>
+                                    i === pIdx ? { ...p, medida: e.target.value } : p
+                                  );
+                                  setObraForm({ ...obraForm, print_papeles: next });
+                                }}
+                              />
+                              <input
+                                type="number"
+                                className="form-input"
+                                style={{ padding: '0.45rem 0.55rem', fontSize: '0.84rem' }}
+                                value={papel.precio ?? ''}
+                                placeholder="Precio USD"
+                                title="Precio propio en USD para esta edición/papel (opcional)"
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  const next = (obraForm.print_papeles || []).map((p, i) =>
+                                    i === pIdx ? { ...p, precio: val } : p
+                                  );
+                                  setObraForm({ ...obraForm, print_papeles: next });
+                                }}
+                              />
+                            </div>
+
+                            <ImageSourceField
+                              label={`Imagen para ${papel.nombre || `edición / papel #${pIdx + 1}`}`}
+                              value={papel.imagen}
+                              onChange={(url) => {
+                                const next = (obraForm.print_papeles || []).map((p, i) =>
+                                  i === pIdx ? { ...p, imagen: url } : p
+                                );
+                                setObraForm({ ...obraForm, print_papeles: next });
+                              }}
+                              folder="obras"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
                   <label className="form-label">Técnica</label>
@@ -866,273 +1164,6 @@ export const AdminPage: React.FC = () => {
                 onChange={(url) => setObraForm({ ...obraForm, imagen_principal: url })}
                 folder="obras"
               />
-
-              {/* Configuración exclusiva para PRINTS: múltiples medidas seleccionables + calidades de papel con imagen propia */}
-              {obraForm.categoria === 'prints' && (
-                <div
-                  style={{
-                    marginBottom: '1.15rem',
-                    padding: '1rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'rgba(15, 61, 62, 0.22)',
-                    border: '1px solid var(--border-petrol)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '1rem',
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        marginBottom: '0.55rem',
-                      }}
-                    >
-                      <span className="eyebrow" style={{ fontSize: '0.7rem' }}>
-                        Medidas de Impresión (Prints)
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ padding: '0.25rem 0.65rem', fontSize: '0.74rem' }}
-                        onClick={() =>
-                          setObraForm({
-                            ...obraForm,
-                            print_medidas: [
-                              ...(obraForm.print_medidas || []),
-                              { medida: '', disponible: true, precio: null },
-                            ],
-                          })
-                        }
-                      >
-                        <Plus size={13} /> Agregar medida
-                      </button>
-                    </div>
-                    <p style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', marginBottom: '0.65rem' }}>
-                      Marca la casilla de las medidas disponibles y coloca el precio (USD) de cada
-                      medida. Al cambiar de medida en la web, el precio se actualizará automáticamente.
-                    </p>
-
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: '24px 1fr 105px 28px',
-                        gap: '0.45rem',
-                        fontSize: '0.7rem',
-                        color: 'var(--ink-muted)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.08em',
-                        marginBottom: '0.3rem',
-                      }}
-                    >
-                      <span>Ver</span>
-                      <span>Medida</span>
-                      <span>Precio (USD)</span>
-                      <span />
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      {(obraForm.print_medidas && obraForm.print_medidas.length > 0
-                        ? obraForm.print_medidas
-                        : DEFAULT_PRINT_MEDIDAS
-                      ).map((item, idx, list) => (
-                        <div
-                          key={idx}
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: '24px 1fr 105px 28px',
-                            gap: '0.45rem',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={Boolean(item.disponible)}
-                            title="Mostrar esta medida al público"
-                            style={{ accentColor: '#2ea399', width: 16, height: 16, cursor: 'pointer' }}
-                            onChange={(e) => {
-                              const next = list.map((m, i) =>
-                                i === idx ? { ...m, disponible: e.target.checked } : { ...m }
-                              );
-                              setObraForm({ ...obraForm, print_medidas: next });
-                            }}
-                          />
-                          <input
-                            className="form-input"
-                            style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
-                            value={item.medida}
-                            placeholder={`Ej. ${idx === 0 ? '20 × 30 cm' : idx === 1 ? '30 × 40 cm' : '40 × 50 cm'}`}
-                            onChange={(e) => {
-                              const next = list.map((m, i) =>
-                                i === idx ? { ...m, medida: e.target.value } : { ...m }
-                              );
-                              setObraForm({ ...obraForm, print_medidas: next });
-                            }}
-                          />
-                          <input
-                            type="number"
-                            className="form-input"
-                            style={{ padding: '0.45rem 0.55rem', fontSize: '0.84rem' }}
-                            value={item.precio ?? ''}
-                            placeholder="USD"
-                            title="Precio opcional para esta medida"
-                            onChange={(e) => {
-                              const val = e.target.value === '' ? null : Number(e.target.value);
-                              const next = list.map((m, i) =>
-                                i === idx ? { ...m, precio: val } : { ...m }
-                              );
-                              setObraForm({ ...obraForm, print_medidas: next });
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            aria-label="Eliminar medida"
-                            onClick={() => {
-                              const next = list.filter((_, i) => i !== idx);
-                              setObraForm({ ...obraForm, print_medidas: next });
-                            }}
-                          >
-                            <Trash2 size={14} color="#f87171" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Calidades / Tipos de Papel con imagen propia */}
-                  <div style={{ borderTop: '1px solid rgba(245, 242, 235, 0.12)', paddingTop: '0.9rem' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        marginBottom: '0.55rem',
-                      }}
-                    >
-                      <span className="eyebrow" style={{ fontSize: '0.7rem' }}>
-                        Calidades / Tipos de Papel
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ padding: '0.25rem 0.65rem', fontSize: '0.74rem' }}
-                        onClick={() =>
-                          setObraForm({
-                            ...obraForm,
-                            print_papeles: [
-                              ...(obraForm.print_papeles || []),
-                              { nombre: '', imagen: '', precio_extra: null },
-                            ],
-                          })
-                        }
-                      >
-                        <Plus size={13} /> Agregar tipo de papel
-                      </button>
-                    </div>
-                    <p style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', marginBottom: '0.7rem' }}>
-                      Agrega los distintos papeles disponibles para este mismo print y asigna la foto
-                      de cada papel. Al cambiar de papel en la web, la imagen cambiará automáticamente.
-                    </p>
-
-                    {(obraForm.print_papeles || []).length === 0 ? (
-                      <div
-                        style={{
-                          fontSize: '0.78rem',
-                          color: 'var(--ink-muted)',
-                          padding: '0.6rem 0.75rem',
-                          borderRadius: 'var(--radius-sm)',
-                          background: 'rgba(6, 10, 10, 0.45)',
-                        }}
-                      >
-                        Sin papeles adicionales cargados. Pulsa «Agregar tipo de papel» para añadir
-                        calidades (ej. Papel Algodón Fine Art, Papel Fotográfico Mate...).
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                        {(obraForm.print_papeles || []).map((papel, pIdx) => (
-                          <div
-                            key={pIdx}
-                            style={{
-                              padding: '0.75rem',
-                              borderRadius: 'var(--radius-sm)',
-                              background: 'rgba(6, 10, 10, 0.68)',
-                              border: '1px solid rgba(245, 242, 235, 0.12)',
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: '1fr 95px auto',
-                                gap: '0.5rem',
-                                alignItems: 'center',
-                                marginBottom: '0.55rem',
-                              }}
-                            >
-                              <input
-                                className="form-input"
-                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
-                                value={papel.nombre}
-                                placeholder="Ej. Papel Algodón 310g / Couche Mate"
-                                onChange={(e) => {
-                                  const next = (obraForm.print_papeles || []).map((p, i) =>
-                                    i === pIdx ? { ...p, nombre: e.target.value } : p
-                                  );
-                                  setObraForm({ ...obraForm, print_papeles: next });
-                                }}
-                              />
-                              <input
-                                type="number"
-                                className="form-input"
-                                style={{ padding: '0.45rem 0.55rem', fontSize: '0.84rem' }}
-                                value={papel.precio_extra ?? ''}
-                                placeholder="+USD"
-                                title="Precio adicional opcional para este papel (+USD)"
-                                onChange={(e) => {
-                                  const val = e.target.value === '' ? null : Number(e.target.value);
-                                  const next = (obraForm.print_papeles || []).map((p, i) =>
-                                    i === pIdx ? { ...p, precio_extra: val } : p
-                                  );
-                                  setObraForm({ ...obraForm, print_papeles: next });
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                aria-label="Eliminar tipo de papel"
-                                onClick={() => {
-                                  const next = (obraForm.print_papeles || []).filter(
-                                    (_, i) => i !== pIdx
-                                  );
-                                  setObraForm({ ...obraForm, print_papeles: next });
-                                }}
-                              >
-                                <Trash2 size={14} color="#f87171" />
-                              </button>
-                            </div>
-
-                            <ImageSourceField
-                              label={`Imagen para ${papel.nombre || `papel #${pIdx + 1}`}`}
-                              value={papel.imagen}
-                              onChange={(url) => {
-                                const next = (obraForm.print_papeles || []).map((p, i) =>
-                                  i === pIdx ? { ...p, imagen: url } : p
-                                );
-                                setObraForm({ ...obraForm, print_papeles: next });
-                              }}
-                              folder="obras"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
 
               <div className="form-group">
                 <label className="form-label">Imágenes de detalle (una ruta/URL por línea)</label>
