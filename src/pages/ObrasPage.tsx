@@ -47,7 +47,7 @@ export const ObrasPage: React.FC = () => {
   const [quantity, setQuantity] = useState<number>(1);
   const [wantFrameOption, setWantFrameOption] = useState<boolean>(false);
   const [selectedPrintMedidaIdx, setSelectedPrintMedidaIdx] = useState<number>(0);
-  const [selectedPrintPapelIdx, setSelectedPrintPapelIdx] = useState<number>(0);
+  const [selectedPrintPapelIdx, setSelectedPrintPapelIdx] = useState<number | null>(null);
 
   const loadObras = useCallback(async () => {
     setLoadingObras(true);
@@ -78,19 +78,14 @@ export const ObrasPage: React.FC = () => {
     setQuantity(1);
     setWantFrameOption(false);
     setSelectedPrintMedidaIdx(0);
-    setSelectedPrintPapelIdx(0);
-    const papeles =
-      obra.categoria === 'prints'
-        ? (obra.print_papeles || []).filter((p) => p.nombre.trim().length > 0)
-        : [];
-    const firstPaperImg = papeles[0]?.imagen?.trim();
-    setActiveImage(firstPaperImg || obra.imagen_principal);
+    setSelectedPrintPapelIdx(null);
+    setActiveImage(obra.imagen_principal);
   }, []);
 
   // Abrir ficha automáticamente si viene ?obra=<id> (por ejemplo desde la espiral 3D)
   useEffect(() => {
     const obraId = searchParams.get('obra');
-    if (obraId) {
+    if (obraId && selectedObra?.id !== obraId) {
       const found =
         filteredObras.find((o) => o.id === obraId) ||
         obras.find((o) => o.id === obraId);
@@ -98,7 +93,7 @@ export const ObrasPage: React.FC = () => {
         initObraSelection(found);
       }
     }
-  }, [filteredObras, obras, searchParams, initObraSelection]);
+  }, [filteredObras, obras, searchParams, selectedObra?.id, initObraSelection]);
 
   const openFicha = (obra: Obra) => {
     initObraSelection(obra);
@@ -126,7 +121,8 @@ export const ObrasPage: React.FC = () => {
       : [];
 
   const chosenPrintMedida = activePrintMedidas[selectedPrintMedidaIdx] || null;
-  const chosenPrintPapel = activePrintPapeles[selectedPrintPapelIdx] || null;
+  const chosenPrintPapel =
+    selectedPrintPapelIdx !== null ? activePrintPapeles[selectedPrintPapelIdx] || null : null;
 
   const computeEffectivePrice = (): number | null => {
     if (!selectedObra) return null;
@@ -161,9 +157,15 @@ export const ObrasPage: React.FC = () => {
     setOrderFeedback(null);
 
     const activePrice = effectivePrice;
+    const isSpecialEdition = chosenPrintPapel !== null;
+    const editionName = isSpecialEdition
+      ? `Special Edition: ${chosenPrintPapel.nombre}`
+      : activePrintPapeles.length > 0
+      ? `Edición normal (${selectedObra.soporte || 'Papel estándar'})`
+      : '';
     const variantParts = [
-      chosenPrintMedida ? `Medida: ${chosenPrintMedida.medida}` : '',
-      chosenPrintPapel ? `Papel: ${chosenPrintPapel.nombre}` : '',
+      editionName,
+      effectiveDimensiones ? `Medida: ${effectiveDimensiones}` : '',
     ].filter(Boolean);
     const variantLabel = variantParts.length > 0 ? ` [${variantParts.join(' · ')}]` : '';
 
@@ -184,9 +186,13 @@ export const ObrasPage: React.FC = () => {
         ? ' (Con marco opcional)'
         : '';
 
-      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${effectiveDimensiones}${
-        chosenPrintPapel ? `, Papel: ${chosenPrintPapel.nombre}` : ''
-      })${frameNote} - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
+      const editionWaNote = isSpecialEdition
+        ? `, Special Edition: ${chosenPrintPapel.nombre}`
+        : activePrintPapeles.length > 0
+        ? `, Edición normal (${selectedObra.soporte || 'Papel estándar'})`
+        : '';
+
+      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${effectiveDimensiones}${editionWaNote})${frameNote} - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
       const waUrl = buildWhatsAppUrl(config.whatsapp_numero, waMessage);
 
       setOrderFeedback(
@@ -480,9 +486,19 @@ export const ObrasPage: React.FC = () => {
                         <button
                           key={`${m.medida}-${idx}`}
                           type="button"
-                          className={`filter-pill ${selectedPrintMedidaIdx === idx ? 'active' : ''}`}
+                          className={`filter-pill ${
+                            selectedPrintPapelIdx === null && selectedPrintMedidaIdx === idx
+                              ? 'active'
+                              : ''
+                          }`}
                           style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
-                          onClick={() => setSelectedPrintMedidaIdx(idx)}
+                          onClick={() => {
+                            setSelectedPrintMedidaIdx(idx);
+                            if (selectedPrintPapelIdx !== null) {
+                              setSelectedPrintPapelIdx(null);
+                              setActiveImage(selectedObra.imagen_principal);
+                            }
+                          }}
                         >
                           {m.medida}
                           {m.precio !== null && m.precio !== undefined
@@ -494,13 +510,24 @@ export const ObrasPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Selector de Calidad / Tipo de Papel o Edición Especial para Prints */}
+                {/* Selector de Edición estándar vs. Ediciones Especiales / Otros papeles */}
                 {activePrintPapeles.length > 0 && (
                   <div style={{ marginTop: '0.85rem' }}>
                     <div className="spec-label" style={{ marginBottom: '0.45rem' }}>
-                      Papel / Edición especial
+                      Edición / Papel
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                      <button
+                        type="button"
+                        className={`filter-pill ${selectedPrintPapelIdx === null ? 'active' : ''}`}
+                        style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
+                        onClick={() => {
+                          setSelectedPrintPapelIdx(null);
+                          setActiveImage(selectedObra.imagen_principal);
+                        }}
+                      >
+                        Edición normal
+                      </button>
                       {activePrintPapeles.map((papel, idx) => (
                         <button
                           key={`${papel.nombre}-${idx}`}
@@ -681,9 +708,12 @@ export const ObrasPage: React.FC = () => {
                   {selectedObra.titulo}
                 </h3>
                 <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: '0.25rem' }}>
-                  Cantidad: {quantity} · {formatUsd(effectivePrice)}
-                  {chosenPrintMedida ? ` · ${chosenPrintMedida.medida}` : ''}
-                  {chosenPrintPapel ? ` · ${chosenPrintPapel.nombre}` : ''}
+                  Cantidad: {quantity} · {formatUsd(effectivePrice)} · {effectiveDimensiones}
+                  {chosenPrintPapel
+                    ? ` · Special Edition: ${chosenPrintPapel.nombre}`
+                    : activePrintPapeles.length > 0
+                    ? ` · Edición normal`
+                    : ''}
                 </p>
               </div>
               <button
@@ -695,6 +725,50 @@ export const ObrasPage: React.FC = () => {
                 <X size={20} />
               </button>
             </div>
+
+            {/* Selector explícito Edición normal vs Special Edition dentro del modal de pedido */}
+            {activePrintPapeles.length > 0 && (
+              <div
+                style={{
+                  marginTop: '1rem',
+                  padding: '0.85rem',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'rgba(15, 61, 62, 0.2)',
+                  border: '1px solid var(--border-petrol)',
+                }}
+              >
+                <div className="spec-label" style={{ marginBottom: '0.45rem' }}>
+                  Elige la edición para tu pedido
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  <button
+                    type="button"
+                    className={`filter-pill ${selectedPrintPapelIdx === null ? 'active' : ''}`}
+                    style={{ padding: '0.36rem 0.8rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setSelectedPrintPapelIdx(null);
+                      setActiveImage(selectedObra.imagen_principal);
+                    }}
+                  >
+                    Edición normal
+                  </button>
+                  {activePrintPapeles.map((papel, idx) => (
+                    <button
+                      key={`buy-papel-${papel.nombre}-${idx}`}
+                      type="button"
+                      className={`filter-pill ${selectedPrintPapelIdx === idx ? 'active' : ''}`}
+                      style={{ padding: '0.36rem 0.8rem', fontSize: '0.78rem' }}
+                      onClick={() => {
+                        setSelectedPrintPapelIdx(idx);
+                        setActiveImage(papel.imagen || selectedObra.imagen_principal);
+                      }}
+                    >
+                      Special Edition: {papel.nombre}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <form onSubmit={handleConfirmPurchase} style={{ marginTop: '1.35rem' }}>
               <div className="form-group">
