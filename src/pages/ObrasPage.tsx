@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowUpDown,
   CheckCircle2,
   Loader2,
   Minus,
@@ -16,6 +17,35 @@ import { fetchObrasFromSupabase } from '../services/supabaseService';
 import { CategoriaObra, Obra } from '../types/database';
 import { KineticText } from '../components/KineticText';
 import './ObrasPage.css';
+
+type SortOption =
+  | 'curatorial'
+  | 'anio_desc'
+  | 'anio_asc'
+  | 'disciplina'
+  | 'nombre_asc'
+  | 'disponibilidad'
+  | 'precio_asc';
+
+function getSortableMinPrice(obra: Obra): number {
+  if (obra.categoria === 'prints') {
+    const preciosActivos = (obra.print_medidas || [])
+      .filter(
+        (m) =>
+          m.disponible &&
+          m.medida.trim().length > 0 &&
+          m.precio !== null &&
+          m.precio !== undefined
+      )
+      .map((m) => Number(m.precio));
+    if (preciosActivos.length > 0) {
+      return Math.min(...preciosActivos);
+    }
+  }
+  return obra.precio !== null && obra.precio !== undefined
+    ? Number(obra.precio)
+    : Number.POSITIVE_INFINITY;
+}
 
 const CATEGORY_LABELS: Record<'todas' | CategoriaObra, string> = {
   todas: 'Todas las Obras',
@@ -39,6 +69,7 @@ export const ObrasPage: React.FC = () => {
       : 'todas';
 
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('curatorial');
   const [filteredObras, setFilteredObras] = useState<Obra[]>(obras);
   const [loadingObras, setLoadingObras] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -230,6 +261,35 @@ export const ObrasPage: React.FC = () => {
       )
     : [];
 
+  const sortedObras = useMemo(() => {
+    const list = [...filteredObras];
+    switch (sortBy) {
+      case 'anio_desc':
+        return list.sort((a, b) => (b.anio || 0) - (a.anio || 0));
+      case 'anio_asc':
+        return list.sort((a, b) => (a.anio || 0) - (b.anio || 0));
+      case 'disciplina':
+        return list.sort(
+          (a, b) =>
+            CATEGORY_LABELS[a.categoria].localeCompare(CATEGORY_LABELS[b.categoria], 'es') ||
+            a.titulo.localeCompare(b.titulo, 'es')
+        );
+      case 'nombre_asc':
+        return list.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+      case 'disponibilidad':
+        return list.sort((a, b) => {
+          const rankA = a.estado === 'disponible' && a.stock > 0 ? 0 : 1;
+          const rankB = b.estado === 'disponible' && b.stock > 0 ? 0 : 1;
+          return rankA - rankB || a.titulo.localeCompare(b.titulo, 'es');
+        });
+      case 'precio_asc':
+        return list.sort((a, b) => getSortableMinPrice(a) - getSortableMinPrice(b));
+      case 'curatorial':
+      default:
+        return list;
+    }
+  }, [filteredObras, sortBy]);
+
   return (
     <main className="page-shell">
       <div className="container">
@@ -268,27 +328,76 @@ export const ObrasPage: React.FC = () => {
           </label>
         </header>
 
-        {/* Filtros por subruta */}
-        <nav className="filter-bar" aria-label="Filtrar obras por disciplina">
-          <Link
-            to="/obras"
-            className={`filter-pill ${activeCategory === 'todas' ? 'active' : ''}`}
+        {/* Filtros por subruta + Organizador de obras */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            marginBottom: '2.2rem',
+          }}
+        >
+          <nav
+            className="filter-bar"
+            aria-label="Filtrar obras por disciplina"
+            style={{ marginBottom: 0 }}
           >
-            Todas ({obras.length})
-          </Link>
-          {(['dibujo', 'pintura', 'grabado', 'prints'] as CategoriaObra[]).map((cat) => {
-            const count = obras.filter((o) => o.categoria === cat).length;
-            return (
-              <Link
-                key={cat}
-                to={`/obras/${cat}`}
-                className={`filter-pill ${activeCategory === cat ? 'active' : ''}`}
-              >
-                {CATEGORY_LABELS[cat]} ({count})
-              </Link>
-            );
-          })}
-        </nav>
+            <Link
+              to="/obras"
+              className={`filter-pill ${activeCategory === 'todas' ? 'active' : ''}`}
+            >
+              Todas ({obras.length})
+            </Link>
+            {(['dibujo', 'pintura', 'grabado', 'prints'] as CategoriaObra[]).map((cat) => {
+              const count = obras.filter((o) => o.categoria === cat).length;
+              return (
+                <Link
+                  key={cat}
+                  to={`/obras/${cat}`}
+                  className={`filter-pill ${activeCategory === cat ? 'active' : ''}`}
+                >
+                  {CATEGORY_LABELS[cat]} ({count})
+                </Link>
+              );
+            })}
+          </nav>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.55rem',
+              fontSize: '0.82rem',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <ArrowUpDown size={15} color="#2ea399" />
+            <span>Ordenar por:</span>
+            <select
+              className="form-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label="Ordenar obras"
+              style={{
+                width: 'auto',
+                minWidth: '215px',
+                padding: '0.45rem 0.85rem',
+                fontSize: '0.82rem',
+                borderRadius: '999px',
+              }}
+            >
+              <option value="curatorial">Orden curatorial</option>
+              <option value="anio_desc">Año de creación (más reciente)</option>
+              <option value="anio_asc">Año de creación (más antiguo)</option>
+              <option value="disciplina">Disciplina (A–Z)</option>
+              <option value="nombre_asc">Nombre alfabéticamente (A–Z)</option>
+              <option value="disponibilidad">Disponibilidad (disponibles primero)</option>
+              <option value="precio_asc">Precio (menor a mayor)</option>
+            </select>
+          </label>
+        </div>
 
         {/* Mensaje amigable si falla la conexión con Supabase */}
         {fetchError && (
@@ -340,13 +449,13 @@ export const ObrasPage: React.FC = () => {
             <Loader2 size={22} color="#2ea399" style={{ animation: 'spin 1s linear infinite' }} />
             <span>Cargando obras desde Supabase...</span>
           </div>
-        ) : filteredObras.length === 0 ? (
+        ) : sortedObras.length === 0 ? (
           <p style={{ color: 'var(--ink-secondary)', padding: '3rem 0' }}>
             No hay obras registradas en esta categoría por el momento.
           </p>
         ) : (
           <div className="obras-grid">
-            {filteredObras.map((obra) => (
+            {sortedObras.map((obra) => (
               <article
                 key={obra.id}
                 className="obra-card"
