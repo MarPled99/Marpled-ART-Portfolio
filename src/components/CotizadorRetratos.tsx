@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calculator, FileText, Info, MessageCircle } from 'lucide-react';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 import './CotizadorRetratos.css';
 
 type DisciplinaRetrato = 'dibujo' | 'pintura';
@@ -136,10 +137,29 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
   const [fondoId, setFondoId] = useState<FondoId>('limpio');
   const [conMarco, setConMarco] = useState<boolean>(false);
 
+  // Despliegue progresivo paso a paso en móviles (< 768px)
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+  const [mobileStep, setMobileStep] = useState<number>(1);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const visibleStep = isMobile ? mobileStep : 4;
+
   const handleSelectDisciplina = (next: DisciplinaRetrato) => {
+    playBubblePop();
     setDisciplina(next);
     const firstOfGroup = TECNICAS.find((t) => t.disciplina === next);
     if (firstOfGroup) setTecnicaId(firstOfGroup.id);
+    setMobileStep((s) => Math.max(s, 2));
   };
 
   const tecnicasVisibles = useMemo(
@@ -281,158 +301,192 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
               </button>
             </div>
 
-            <div className="cotizador-option-grid">
-              {tecnicasVisibles.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`cotizador-chip ${tecnicaId === t.id ? 'active' : ''}`}
-                  onClick={() => setTecnicaId(t.id)}
-                >
-                  <span className="cotizador-chip-main">{t.nombre}</span>
-                  <span className="cotizador-chip-sub">{t.sub}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Paso 2: Tamaño (incluye 50x70 cm y Otras medidas con regla de tres) */}
-          <div className="cotizador-step">
-            <span className="cotizador-step-title">2. Selecciona el tamaño (cm)</span>
-            <div className="cotizador-option-grid">
-              {SIZES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`cotizador-chip ${sizeId === s.id ? 'active' : ''}`}
-                  onClick={() => setSizeId(s.id)}
-                >
-                  <span className="cotizador-chip-main">{s.label}</span>
-                  <span className="cotizador-chip-sub">{s.refLabel}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`cotizador-chip ${sizeId === 'custom' ? 'active' : ''}`}
-                onClick={() => setSizeId('custom')}
-              >
-                <span className="cotizador-chip-main">Otras medidas</span>
-                <span className="cotizador-chip-sub">Cálculo a medida (cm)</span>
-              </button>
-            </div>
-
-            {sizeId === 'custom' && (
-              <div className="cotizador-custom-panel">
-                <div className="cotizador-two-col">
-                  <div>
-                    <label className="cotizador-field-label" htmlFor="retrato-custom-w">
-                      Ancho deseado (cm)
-                    </label>
-                    <input
-                      id="retrato-custom-w"
-                      type="number"
-                      min={10}
-                      max={300}
-                      className="form-input"
-                      value={customAncho}
-                      onChange={(e) => setCustomAncho(Number(e.target.value))}
-                    />
-                  </div>
-                  <div>
-                    <label className="cotizador-field-label" htmlFor="retrato-custom-h">
-                      Alto deseado (cm)
-                    </label>
-                    <input
-                      id="retrato-custom-h"
-                      type="number"
-                      min={10}
-                      max={300}
-                      className="form-input"
-                      value={customAlto}
-                      onChange={(e) => setCustomAlto(Number(e.target.value))}
-                    />
-                  </div>
-                </div>
-                <p className="cotizador-note">
-                  Área calculada: <strong>{Math.max(10, customAncho || 0) * Math.max(10, customAlto || 0)} cm²</strong>{' '}
-                  — precio estimado automáticamente mediante regla de tres proporcional a los tamaños disponibles.
-                </p>
+            {visibleStep >= 2 && (
+              <div className="cotizador-option-grid cotizador-step-reveal">
+                {tecnicasVisibles.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`cotizador-chip ${tecnicaId === t.id ? 'active' : ''}`}
+                    onClick={() => {
+                      playBubblePop();
+                      setTecnicaId(t.id);
+                      setMobileStep((s) => Math.max(s, 3));
+                    }}
+                  >
+                    <span className="cotizador-chip-main">{t.nombre}</span>
+                    <span className="cotizador-chip-sub">{t.sub}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
+          {/* Paso 2: Tamaño (incluye 50x70 cm y Otras medidas con regla de tres) */}
+          {visibleStep >= 3 && (
+            <div className="cotizador-step cotizador-step-reveal">
+              <span className="cotizador-step-title">2. Selecciona el tamaño (cm)</span>
+              <div className="cotizador-option-grid">
+                {SIZES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`cotizador-chip ${sizeId === s.id ? 'active' : ''}`}
+                    onClick={() => {
+                      playBubblePop();
+                      setSizeId(s.id);
+                      setMobileStep((st) => Math.max(st, 4));
+                    }}
+                  >
+                    <span className="cotizador-chip-main">{s.label}</span>
+                    <span className="cotizador-chip-sub">{s.refLabel}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`cotizador-chip ${sizeId === 'custom' ? 'active' : ''}`}
+                  onClick={() => {
+                    playBubblePop();
+                    setSizeId('custom');
+                    setMobileStep((st) => Math.max(st, 4));
+                  }}
+                >
+                  <span className="cotizador-chip-main">Otras medidas</span>
+                  <span className="cotizador-chip-sub">Cálculo a medida (cm)</span>
+                </button>
+              </div>
+
+              {sizeId === 'custom' && (
+                <div className="cotizador-custom-panel cotizador-step-reveal">
+                  <div className="cotizador-two-col">
+                    <div>
+                      <label className="cotizador-field-label" htmlFor="retrato-custom-w">
+                        Ancho deseado (cm)
+                      </label>
+                      <input
+                        id="retrato-custom-w"
+                        type="number"
+                        min={10}
+                        max={300}
+                        className="form-input"
+                        value={customAncho}
+                        onChange={(e) => setCustomAncho(Number(e.target.value))}
+                      />
+                    </div>
+                    <div>
+                      <label className="cotizador-field-label" htmlFor="retrato-custom-h">
+                        Alto deseado (cm)
+                      </label>
+                      <input
+                        id="retrato-custom-h"
+                        type="number"
+                        min={10}
+                        max={300}
+                        className="form-input"
+                        value={customAlto}
+                        onChange={(e) => setCustomAlto(Number(e.target.value))}
+                      />
+                    </div>
+                  </div>
+                  <p className="cotizador-note">
+                    Área calculada:{' '}
+                    <strong>
+                      {Math.max(10, customAncho || 0) * Math.max(10, customAlto || 0)} cm²
+                    </strong>{' '}
+                    — precio estimado automáticamente mediante regla de tres proporcional a los
+                    tamaños disponibles.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Paso 3: Cantidad de personas y acabados */}
-          <div className="cotizador-step" style={{ marginBottom: 0 }}>
-            <span className="cotizador-step-title">3. Personas, fondo y enmarcado</span>
-            <div className="cotizador-two-col">
-              <div>
-                <span className="cotizador-field-label">Número de personas / rostros</span>
-                <div className="cotizador-personas-row">
-                  {[1, 2, 3, 4, 5, 6].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      className={`filter-pill ${personas === num ? 'active' : ''}`}
-                      style={{ padding: '0.5rem 0.25rem', textAlign: 'center', justifyContent: 'center' }}
-                      onClick={() => setPersonas(num)}
-                    >
-                      {num}
-                    </button>
-                  ))}
+          {visibleStep >= 4 && (
+            <div className="cotizador-step cotizador-step-reveal" style={{ marginBottom: 0 }}>
+              <span className="cotizador-step-title">3. Personas, fondo y enmarcado</span>
+              <div className="cotizador-two-col">
+                <div>
+                  <span className="cotizador-field-label">Número de personas / rostros</span>
+                  <div className="cotizador-personas-row">
+                    {[1, 2, 3, 4, 5, 6].map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`filter-pill ${personas === num ? 'active' : ''}`}
+                        onClick={() => {
+                          playBubblePop();
+                          setPersonas(num);
+                        }}
+                      >
+                        {num}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="cotizador-field-label" htmlFor="retrato-fondo">
+                    Tipo de fondo
+                  </label>
+                  <select
+                    id="retrato-fondo"
+                    className="form-select"
+                    value={fondoId}
+                    onChange={(e) => {
+                      playBubblePop('soft');
+                      setFondoId(e.target.value as FondoId);
+                    }}
+                  >
+                    {FONDOS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label} {f.extra > 0 ? `(+$${f.extra})` : '(Incluido)'}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              <div>
-                <label className="cotizador-field-label" htmlFor="retrato-fondo">
-                  Tipo de fondo
-                </label>
-                <select
-                  id="retrato-fondo"
-                  className="form-select"
-                  value={fondoId}
-                  onChange={(e) => setFondoId(e.target.value as FondoId)}
-                >
-                  {FONDOS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label} {f.extra > 0 ? `(+$${f.extra})` : '(Incluido)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <p
+                className="cotizador-note"
+                style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem' }}
+              >
+                <Info size={14} style={{ flexShrink: 0, marginTop: '0.15rem' }} />
+                <span>
+                  <strong>Nota:</strong> la cantidad de personas o rostros retratados aumenta un{' '}
+                  <strong>15% el costo de la obra</strong> por cada rostro adicional.
+                </span>
+              </p>
+
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  marginTop: '0.9rem',
+                  fontSize: '0.88rem',
+                  color: 'var(--ink-primary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={conMarco}
+                  onChange={(e) => {
+                    playBubblePop('soft');
+                    setConMarco(e.target.checked);
+                  }}
+                  style={{ accentColor: '#1f7a73', width: 16, height: 16 }}
+                />
+                Incluir enmarcado artesanal (+$ {calculo.marcoPrecio} USD)
+              </label>
             </div>
-
-            <p className="cotizador-note" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem' }}>
-              <Info size={14} style={{ flexShrink: 0, marginTop: '0.15rem' }} />
-              <span>
-                <strong>Nota:</strong> la cantidad de personas o rostros retratados aumenta un{' '}
-                <strong>15% el costo de la obra</strong> por cada rostro adicional.
-              </span>
-            </p>
-
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                marginTop: '0.9rem',
-                fontSize: '0.88rem',
-                color: 'var(--ink-primary)',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={conMarco}
-                onChange={(e) => setConMarco(e.target.checked)}
-                style={{ accentColor: '#1f7a73', width: 16, height: 16 }}
-              />
-              Incluir enmarcado artesanal (+$ {calculo.marcoPrecio} USD)
-            </label>
-          </div>
+          )}
         </div>
 
         {/* Columna derecha: resumen y botón a WhatsApp */}
-        <aside className="cotizador-summary">
+        {visibleStep >= 4 && (
+          <aside className="cotizador-summary cotizador-step-reveal">
           <div>
             <span className="eyebrow" style={{ fontSize: '0.68rem' }}>
               Costo Aproximado
@@ -477,10 +531,12 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
             rel="noreferrer"
             className="btn btn-primary"
             style={{ width: '100%', padding: '0.88rem' }}
+            onClick={() => playBubblePop()}
           >
             <MessageCircle size={17} /> Enviar cotización por WhatsApp
           </a>
         </aside>
+        )}
       </div>
     </div>
   );

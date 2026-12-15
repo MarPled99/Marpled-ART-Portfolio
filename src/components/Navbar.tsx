@@ -12,6 +12,7 @@ import {
 import { useSiteData } from '../context/SiteDataContext';
 import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 import './Navbar.css';
 
 const TikTokIcon: React.FC<{ size?: number }> = ({ size = 18 }) => (
@@ -107,7 +108,10 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               className={`mobile-menu-btn ${mobileOpen ? 'open' : ''}`}
-              onClick={() => setMobileOpen((prev) => !prev)}
+              onClick={() => {
+                playBubblePop('soft');
+                setMobileOpen((prev) => !prev);
+              }}
               aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú principal'}
               aria-expanded={mobileOpen}
             >
@@ -351,7 +355,10 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 className={`mobile-accordion-trigger ${mobileSubmenu === 'inicio' ? 'open' : ''}`}
-                onClick={() => setMobileSubmenu(mobileSubmenu === 'inicio' ? null : 'inicio')}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setMobileSubmenu(mobileSubmenu === 'inicio' ? null : 'inicio');
+                }}
               >
                 <span>Inicio</span>
                 <ChevronDown size={16} className="mobile-chevron" />
@@ -361,14 +368,20 @@ export const Navbar: React.FC = () => {
                   <button
                     type="button"
                     className="mobile-sublink"
-                    onClick={() => goToAnchor('#inicio')}
+                    onClick={() => {
+                      playBubblePop('soft');
+                      goToAnchor('#inicio');
+                    }}
                   >
                     Galería de Obras
                   </button>
                   <button
                     type="button"
                     className="mobile-sublink"
-                    onClick={() => goToAnchor('#statement')}
+                    onClick={() => {
+                      playBubblePop('soft');
+                      goToAnchor('#statement');
+                    }}
                   >
                     Statement
                   </button>
@@ -381,26 +394,29 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 className={`mobile-accordion-trigger ${mobileSubmenu === 'obras' ? 'open' : ''}`}
-                onClick={() => setMobileSubmenu(mobileSubmenu === 'obras' ? null : 'obras')}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setMobileSubmenu(mobileSubmenu === 'obras' ? null : 'obras');
+                }}
               >
                 <span>Obras Disponibles</span>
                 <ChevronDown size={16} className="mobile-chevron" />
               </button>
               {mobileSubmenu === 'obras' && (
                 <div className="mobile-accordion-panel">
-                  <Link to="/obras/dibujo" className="mobile-sublink">
+                  <Link to="/obras/dibujo" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Dibujo
                   </Link>
-                  <Link to="/obras/pintura" className="mobile-sublink">
+                  <Link to="/obras/pintura" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Pintura
                   </Link>
-                  <Link to="/obras/grabado" className="mobile-sublink">
+                  <Link to="/obras/grabado" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Grabado
                   </Link>
-                  <Link to="/obras/prints" className="mobile-sublink">
+                  <Link to="/obras/prints" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Prints
                   </Link>
-                  <Link to="/obras" className="mobile-sublink">
+                  <Link to="/obras" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Ver todo el catálogo
                   </Link>
                 </div>
@@ -412,7 +428,10 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 className={`mobile-accordion-trigger ${mobileSubmenu === 'proyectos' ? 'open' : ''}`}
-                onClick={() => setMobileSubmenu(mobileSubmenu === 'proyectos' ? null : 'proyectos')}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setMobileSubmenu(mobileSubmenu === 'proyectos' ? null : 'proyectos');
+                }}
               >
                 <span>Proyectos</span>
                 <ChevronDown size={16} className="mobile-chevron" />
@@ -420,11 +439,16 @@ export const Navbar: React.FC = () => {
               {mobileSubmenu === 'proyectos' && (
                 <div className="mobile-accordion-panel">
                   {proyectos.map((p) => (
-                    <Link key={p.id} to={`/proyectos/${p.slug}`} className="mobile-sublink">
+                    <Link
+                      key={p.id}
+                      to={`/proyectos/${p.slug}`}
+                      className="mobile-sublink"
+                      onClick={() => playBubblePop('soft')}
+                    >
                       {p.titulo} ({p.anio})
                     </Link>
                   ))}
-                  <Link to="/proyectos" className="mobile-sublink">
+                  <Link to="/proyectos" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Todos los proyectos
                   </Link>
                 </div>
@@ -436,23 +460,26 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 className={`mobile-accordion-trigger ${mobileSubmenu === 'servicios' ? 'open' : ''}`}
-                onClick={() => setMobileSubmenu(mobileSubmenu === 'servicios' ? null : 'servicios')}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setMobileSubmenu(mobileSubmenu === 'servicios' ? null : 'servicios');
+                }}
               >
                 <span>Servicios</span>
                 <ChevronDown size={16} className="mobile-chevron" />
               </button>
               {mobileSubmenu === 'servicios' && (
                 <div className="mobile-accordion-panel">
-                  <Link to="/servicios#murales" className="mobile-sublink">
+                  <Link to="/servicios#murales" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Murales
                   </Link>
-                  <Link to="/servicios#retratos" className="mobile-sublink">
+                  <Link to="/servicios#retratos" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Retratos
                   </Link>
-                  <Link to="/servicios#tatuajes" className="mobile-sublink">
+                  <Link to="/servicios#tatuajes" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Tatuajes personalizados
                   </Link>
-                  <Link to="/servicios#digitalizacion-vhs" className="mobile-sublink">
+                  <Link to="/servicios#digitalizacion-vhs" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Digitalización de cintas VHS
                   </Link>
                 </div>
@@ -461,7 +488,11 @@ export const Navbar: React.FC = () => {
 
             {/* Biografía */}
             <div className="mobile-accordion-item">
-              <Link to="/biografia" className="mobile-accordion-trigger mobile-direct-link">
+              <Link
+                to="/biografia"
+                className="mobile-accordion-trigger mobile-direct-link"
+                onClick={() => playBubblePop('soft')}
+              >
                 <span>Biografía</span>
               </Link>
             </div>
@@ -473,17 +504,20 @@ export const Navbar: React.FC = () => {
                 className={`mobile-accordion-trigger mobile-studio-trigger ${
                   mobileSubmenu === 'mediagua' ? 'open' : ''
                 }`}
-                onClick={() => setMobileSubmenu(mobileSubmenu === 'mediagua' ? null : 'mediagua')}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setMobileSubmenu(mobileSubmenu === 'mediagua' ? null : 'mediagua');
+                }}
               >
                 <span>MEDIAGUA STUDIO</span>
                 <ChevronDown size={16} className="mobile-chevron" />
               </button>
               {mobileSubmenu === 'mediagua' && (
                 <div className="mobile-accordion-panel">
-                  <Link to="/mediagua-studio#cursos" className="mobile-sublink">
+                  <Link to="/mediagua-studio#cursos" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Cursos y Talleres
                   </Link>
-                  <Link to="/mediagua-studio#inscripcion" className="mobile-sublink">
+                  <Link to="/mediagua-studio#inscripcion" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Formularios de Inscripción
                   </Link>
                   <a

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   Calendar,
@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 import './CotizadorRetratos.css';
 
 type ZonaAltura = 'calle' | 'elevada';
@@ -51,6 +52,23 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
   const [equipoAltura, setEquipoAltura] = useState<EquipoAltura>('ninguno');
   const [tieneFechaEspecifica, setTieneFechaEspecifica] = useState<boolean>(false);
   const [fechaEntrega, setFechaEntrega] = useState<string>('');
+
+  // Despliegue progresivo paso a paso en móviles (< 768px)
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+  const [mobileStep, setMobileStep] = useState<number>(1);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const visibleStep = isMobile ? mobileStep : 4;
 
   // Previsualizaciones locales de imagen de referencia e imagen del muro
   const [refImgName, setRefImgName] = useState<string>('');
@@ -222,10 +240,23 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
             <div className="cotizador-m2-badge">
               Superficie total automática: {calculo.m2} m² (Base: $ {calculo.baseM2} USD)
             </div>
+            {isMobile && mobileStep === 1 && (
+              <button
+                type="button"
+                className="cotizador-mobile-next"
+                onClick={() => {
+                  playBubblePop();
+                  setMobileStep(2);
+                }}
+              >
+                Continuar: elegir nivel de detalle ↓
+              </button>
+            )}
           </div>
 
           {/* 2. Nivel de detalle (1 al 5) */}
-          <div className="cotizador-step">
+          {visibleStep >= 2 && (
+          <div className="cotizador-step cotizador-step-reveal">
             <span className="cotizador-step-title">
               2. Nivel de detalle del mural (1 = colores planos · 5 = muy realista)
             </span>
@@ -241,7 +272,11 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
                     justifyContent: 'center',
                     padding: '0.6rem 0.3rem',
                   }}
-                  onClick={() => setNivelDetalle(n.nivel)}
+                  onClick={() => {
+                    playBubblePop();
+                    setNivelDetalle(n.nivel);
+                    setMobileStep((s) => Math.max(s, 3));
+                  }}
                 >
                   <span
                     className="cotizador-discipline-main"
@@ -258,9 +293,11 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
               {selectedNivel.desc}.
             </p>
           </div>
+          )}
 
           {/* 3. Idea, descripción y fotos (referencia + muro) */}
-          <div className="cotizador-step">
+          {visibleStep >= 3 && (
+          <div className="cotizador-step cotizador-step-reveal">
             <span className="cotizador-step-title">
               3. Idea del mural, descripción e imágenes
             </span>
@@ -387,11 +424,25 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
                   chat para revisarlas contigo.
                 </p>
               )}
+              {isMobile && mobileStep === 3 && (
+                <button
+                  type="button"
+                  className="cotizador-mobile-next"
+                  onClick={() => {
+                    playBubblePop();
+                    setMobileStep(4);
+                  }}
+                >
+                  Continuar: ubicación y cálculo final ↓
+                </button>
+              )}
             </div>
           </div>
+          )}
 
           {/* 4. Ubicación, altura, andamios/escaleras y fecha */}
-          <div className="cotizador-step" style={{ marginBottom: 0 }}>
+          {visibleStep >= 4 && (
+          <div className="cotizador-step cotizador-step-reveal" style={{ marginBottom: 0 }}>
             <span className="cotizador-step-title">
               4. Ubicación del muro, equipo de altura y fecha de entrega
             </span>
@@ -400,7 +451,10 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
               <button
                 type="button"
                 className={`cotizador-discipline-chip ${zonaAltura === 'calle' ? 'active' : ''}`}
-                onClick={() => setZonaAltura('calle')}
+                onClick={() => {
+                  playBubblePop();
+                  setZonaAltura('calle');
+                }}
               >
                 <span className="cotizador-discipline-main">En la calle / piso</span>
                 <span className="cotizador-discipline-sub">Acceso directo a nivel de suelo</span>
@@ -408,7 +462,10 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
               <button
                 type="button"
                 className={`cotizador-discipline-chip ${zonaAltura === 'elevada' ? 'active' : ''}`}
-                onClick={() => setZonaAltura('elevada')}
+                onClick={() => {
+                  playBubblePop();
+                  setZonaAltura('elevada');
+                }}
               >
                 <span className="cotizador-discipline-main">Zona alta / elevada</span>
                 <span className="cotizador-discipline-sub">Fachada alta, terraza o doble altura</span>
@@ -483,10 +540,12 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* Columna derecha: resumen */}
-        <aside className="cotizador-summary">
+        {visibleStep >= 4 && (
+        <aside className="cotizador-summary cotizador-step-reveal">
           <div>
             <span className="eyebrow" style={{ fontSize: '0.68rem' }}>
               Estimado del Mural
@@ -533,10 +592,12 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
             rel="noreferrer"
             className="btn btn-primary"
             style={{ width: '100%', padding: '0.88rem' }}
+            onClick={() => playBubblePop()}
           >
             <MessageCircle size={17} /> Enviar cotización por WhatsApp
           </a>
         </aside>
+        )}
       </div>
     </div>
   );
