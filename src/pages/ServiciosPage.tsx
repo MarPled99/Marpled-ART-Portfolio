@@ -142,13 +142,7 @@ export const ServiciosPage: React.FC = () => {
               <section
                 key={servicio.id}
                 id={servicio.slug}
-                style={{
-                  scrollMarginTop: '96px',
-                  padding: 'clamp(1.5rem, 3.5vw, 2.75rem)',
-                  borderRadius: 'var(--radius-lg)',
-                  background: 'rgba(12, 18, 18, 0.8)',
-                  border: '1px solid var(--border-subtle)',
-                }}
+                className="servicio-section"
               >
                 <div
                   style={{
@@ -195,10 +189,11 @@ export const ServiciosPage: React.FC = () => {
                   </a>
                 </div>
 
-                {/* Galería de muestras primero: Retratos usa galería destacada con jerarquía y pase automático/manual */}
-                {servicio.slug === 'retratos' ? (
+                {/* Galería de muestras primero: Retratos y Murales usan galería destacada con pase automático, flechas y deslizamiento táctil */}
+                {servicio.slug === 'retratos' || servicio.slug === 'murales' ? (
                   <RetratosGallery
                     imagenes={servicio.imagenes}
+                    label={servicio.slug === 'murales' ? 'Mural' : 'Retrato'}
                     onOpenLightbox={(url) => setLightboxImg(url)}
                   />
                 ) : (

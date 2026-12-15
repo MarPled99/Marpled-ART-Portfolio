@@ -1,7 +1,7 @@
 .cotizador-box {
-  margin-top: 2.25rem;
+  margin-top: 2rem;
   margin-bottom: 0.5rem;
-  padding: clamp(1.15rem, 3vw, 2.2rem);
+  padding: clamp(1rem, 2.8vw, 2.2rem);
   border-radius: var(--radius-lg);
   background: linear-gradient(
     145deg,
@@ -9,7 +9,18 @@
     rgba(8, 13, 13, 0.94) 100%
   );
   border: 1px solid var(--border-petrol);
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
+}
+
+.cotizador-box *,
+.cotizador-grid > *,
+.cotizador-two-col > *,
+.cotizador-group-row > *,
+.cotizador-option-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cotizador-header {
@@ -17,62 +28,63 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.9rem;
+  gap: 0.85rem;
 }
 
 .cotizador-title {
   font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2.8vw, 1.65rem);
+  font-size: clamp(1.2rem, 2.8vw, 1.65rem);
   font-weight: 500;
-  line-height: 1.22;
+  line-height: 1.24;
   margin-top: 0.3rem;
   color: var(--ink-primary);
 }
 
 .cotizador-subtitle-note {
   margin-top: 0.85rem;
-  padding: 0.8rem 1rem;
+  padding: 0.8rem 0.95rem;
   border-radius: var(--radius-sm);
   background: rgba(15, 61, 62, 0.22);
   border-left: 3px solid var(--petrol-glow);
-  font-size: clamp(0.8rem, 1.6vw, 0.88rem);
-  line-height: 1.6;
+  font-size: clamp(0.82rem, 1.6vw, 0.88rem);
+  line-height: 1.58;
   color: var(--ink-secondary);
 }
 
 .cotizador-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
-  gap: clamp(1.25rem, 3vw, 2rem);
+  gap: clamp(1.2rem, 3vw, 2rem);
   align-items: start;
-  margin-top: 1.4rem;
+  margin-top: 1.35rem;
 }
 
 .cotizador-step {
-  margin-bottom: 1.45rem;
+  margin-bottom: 1.4rem;
 }
 
 .cotizador-step-title {
   font-family: var(--font-display);
   font-size: clamp(0.74rem, 1.5vw, 0.8rem);
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--petrol-glow);
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.65rem;
   display: block;
+  line-height: 1.4;
 }
 
 /* Jerarquía superior para burbujas principales de Disciplina (Dibujo / Pintura) */
 .cotizador-group-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 0.85rem;
 }
 
 .cotizador-discipline-chip {
-  padding: clamp(0.95rem, 2vw, 1.2rem) clamp(1rem, 2vw, 1.25rem);
+  padding: clamp(0.9rem, 2vw, 1.2rem) clamp(0.95rem, 2vw, 1.25rem);
   border-radius: 14px;
   border: 1.5px solid rgba(46, 163, 153, 0.32);
   background: rgba(15, 61, 62, 0.16);
@@ -82,6 +94,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.22rem;
+  width: 100%;
 }
 
 .cotizador-discipline-chip:hover {
@@ -106,8 +119,9 @@
 }
 
 .cotizador-discipline-sub {
-  font-size: clamp(0.74rem, 1.4vw, 0.8rem);
+  font-size: clamp(0.75rem, 1.4vw, 0.8rem);
   color: var(--ink-muted);
+  line-height: 1.35;
 }
 
 .cotizador-discipline-chip.active .cotizador-discipline-sub {
@@ -116,7 +130,7 @@
 
 .cotizador-option-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 0.55rem;
 }
 
@@ -132,6 +146,7 @@
   flex-direction: column;
   gap: 0.14rem;
   min-height: 48px;
+  width: 100%;
 }
 
 .cotizador-chip:hover {
@@ -150,12 +165,14 @@
   font-size: 0.86rem;
   font-weight: 500;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .cotizador-chip-sub {
   font-size: 0.72rem;
   color: var(--ink-muted);
-  line-height: 1.3;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
 }
 
 .cotizador-chip.active .cotizador-chip-sub {
@@ -179,14 +196,15 @@
 
 .cotizador-field-label {
   display: block;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--ink-secondary);
   margin-bottom: 0.35rem;
+  line-height: 1.35;
 }
 
 .cotizador-note {
   margin-top: 0.55rem;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   line-height: 1.5;
   color: #9be8e0;
 }
@@ -194,13 +212,35 @@
 .cotizador-personas-row {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.38rem;
+  gap: 0.35rem;
+}
+
+.cotizador-personas-row .filter-pill {
+  min-width: 0;
+  width: 100%;
+  padding: 0.55rem 0.15rem !important;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cotizador-level-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.45rem;
+}
+
+.cotizador-level-label {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.cotizador-chip.active .cotizador-level-label {
+  color: #9be8e0;
 }
 
 .cotizador-upload-card {
@@ -211,11 +251,33 @@
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  overflow: hidden;
+}
+
+.cotizador-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-petrol);
+  background: rgba(15, 61, 62, 0.32);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cotizador-upload-btn:hover {
+  background: rgba(15, 61, 62, 0.55);
 }
 
 .cotizador-upload-preview {
   width: 100%;
-  max-height: 140px;
+  max-height: 150px;
   object-fit: cover;
   border-radius: 8px;
   border: 1px solid rgba(245, 242, 235, 0.14);
@@ -224,22 +286,25 @@
 .cotizador-m2-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 0.45rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
   background: rgba(19, 78, 74, 0.45);
   border: 1px solid var(--petrol-glow);
   color: #c8faf4;
   font-size: 0.84rem;
   font-weight: 600;
   margin-top: 0.7rem;
+  text-align: center;
 }
 
 /* Tarjeta resumen derecha */
 .cotizador-summary {
-  padding: clamp(1.15rem, 2.5vw, 1.5rem);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
   border-radius: var(--radius-md);
-  background: rgba(6, 10, 10, 0.86);
+  background: rgba(6, 10, 10, 0.88);
   border: 1px solid rgba(46, 163, 153, 0.38);
   display: flex;
   flex-direction: column;
@@ -248,7 +313,7 @@
 
 .cotizador-price-display {
   font-family: var(--font-display);
-  font-size: clamp(1.9rem, 4.5vw, 2.75rem);
+  font-size: clamp(1.85rem, 6vw, 2.75rem);
   font-weight: 600;
   color: #9be8e0;
   line-height: 1.1;
@@ -259,7 +324,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
   padding: 0.85rem 0;
   border-top: 1px solid rgba(245, 242, 235, 0.1);
   border-bottom: 1px solid rgba(245, 242, 235, 0.1);
@@ -270,7 +335,7 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.75rem;
+  gap: 0.65rem;
   color: var(--ink-secondary);
 }
 
@@ -278,19 +343,44 @@
   color: var(--ink-primary);
   font-weight: 500;
   text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cotizador-box .btn {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Sección de servicio padre: evitar pérdida excesiva de espacio en celulares */
+.servicio-section {
+  scroll-margin-top: 96px;
+  padding: clamp(1.25rem, 3.5vw, 2.75rem);
+  border-radius: var(--radius-lg);
+  background: rgba(12, 18, 18, 0.8);
+  border: 1px solid var(--border-subtle);
 }
 
 @media (max-width: 920px) {
   .cotizador-grid {
     grid-template-columns: 1fr;
-    gap: 1.5rem;
+    gap: 1.35rem;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .servicio-section {
+    padding: 1rem 0.75rem !important;
+    border-radius: var(--radius-md) !important;
+  }
   .cotizador-box {
-    padding: 1rem;
+    margin-top: 1.5rem;
+    padding: 0.95rem 0.78rem;
     border-radius: var(--radius-md);
+  }
+  .cotizador-header {
+    flex-direction: column;
+    align-items: stretch;
   }
   .cotizador-header .btn {
     width: 100%;
@@ -306,21 +396,40 @@
   }
   .cotizador-two-col {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
   }
+  /* En celular los 5 niveles muestran el número grande y limpio; la descripción completa está justo abajo */
   .cotizador-level-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.3rem;
+    gap: 0.35rem;
+  }
+  .cotizador-level-label {
+    display: none;
+  }
+  .cotizador-m2-badge {
+    width: 100%;
+    font-size: 0.8rem;
   }
   .cotizador-chip {
-    padding: 0.6rem 0.68rem;
+    padding: 0.62rem 0.65rem;
+    min-height: 46px;
   }
   .cotizador-chip-main {
-    font-size: 0.82rem;
+    font-size: 0.84rem;
   }
   .cotizador-chip-sub {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
   }
   .cotizador-breakdown {
     font-size: 0.8rem;
+  }
+  .cotizador-summary {
+    padding: 1rem 0.85rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .cotizador-option-grid {
+    grid-template-columns: 1fr;
   }
 }

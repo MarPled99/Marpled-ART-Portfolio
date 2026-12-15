@@ -5,15 +5,18 @@ import './RetratosGallery.css';
 interface RetratosGalleryProps {
   imagenes: string[];
   onOpenLightbox: (url: string) => void;
+  label?: string;
 }
 
 export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
   imagenes,
   onOpenLightbox,
+  label = 'Retrato',
 }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const total = imagenes.length;
 
@@ -43,7 +46,18 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
       className="retratos-showcase"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      aria-label="Galería destacada de Retratos"
+      onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+      onTouchEnd={(e) => {
+        if (touchStartX === null || total <= 1) return;
+        const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+        const diff = touchStartX - endX;
+        if (Math.abs(diff) > 40) {
+          if (diff > 0) handleNext();
+          else handlePrev();
+        }
+        setTouchStartX(null);
+      }}
+      aria-label={`Galería destacada de ${label}s`}
     >
       {/* Escena principal grande con jerarquía visual */}
       <div className="retratos-stage">
@@ -58,12 +72,12 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
           type="button"
           className="retratos-stage-trigger"
           onClick={() => onOpenLightbox(activeUrl)}
-          aria-label={`Ampliar retrato ${safeIdx + 1} de ${total}`}
+          aria-label={`Ampliar ${label.toLowerCase()} ${safeIdx + 1} de ${total}`}
         >
           <img
             key={activeUrl}
             src={activeUrl}
-            alt={`Retrato por encargo ${safeIdx + 1}`}
+            alt={`${label} ${safeIdx + 1}`}
             className="retratos-stage-img"
           />
           <span className="retratos-expand-hint">
@@ -77,7 +91,7 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
               type="button"
               className="retratos-nav-btn retratos-nav-prev"
               onClick={handlePrev}
-              aria-label="Retrato anterior"
+              aria-label={`${label} anterior`}
             >
               <ChevronLeft size={22} />
             </button>
@@ -85,14 +99,14 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
               type="button"
               className="retratos-nav-btn retratos-nav-next"
               onClick={handleNext}
-              aria-label="Siguiente retrato"
+              aria-label={`Siguiente ${label.toLowerCase()}`}
             >
               <ChevronRight size={22} />
             </button>
 
             <div className="retratos-stage-bar">
               <span className="retratos-counter">
-                Retrato {safeIdx + 1} / {total}
+                {label} {safeIdx + 1} / {total}
               </span>
               <button
                 type="button"

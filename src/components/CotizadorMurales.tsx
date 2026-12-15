@@ -235,18 +235,21 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
                   key={n.nivel}
                   type="button"
                   className={`cotizador-chip ${nivelDetalle === n.nivel ? 'active' : ''}`}
-                  style={{ textAlign: 'center', alignItems: 'center' }}
+                  style={{
+                    textAlign: 'center',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0.6rem 0.3rem',
+                  }}
                   onClick={() => setNivelDetalle(n.nivel)}
                 >
                   <span
                     className="cotizador-discipline-main"
-                    style={{ fontSize: 'clamp(1.05rem, 2vw, 1.25rem)' }}
+                    style={{ fontSize: 'clamp(1.08rem, 2.5vw, 1.25rem)' }}
                   >
                     {n.nivel}
                   </span>
-                  <span className="cotizador-chip-sub" style={{ textAlign: 'center' }}>
-                    {n.titulo}
-                  </span>
+                  <span className="cotizador-level-label">{n.titulo}</span>
                 </button>
               ))}
             </div>
@@ -291,16 +294,19 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
 
               <div className="cotizador-two-col">
                 <div className="cotizador-upload-card">
-                  <label className="cotizador-field-label" style={{ marginBottom: 0 }}>
-                    <ImagePlus size={14} style={{ display: 'inline', marginRight: 5 }} />
+                  <span className="cotizador-field-label" style={{ marginBottom: 0 }}>
                     Imagen de referencia (opcional)
+                  </span>
+                  <label className="cotizador-upload-btn">
+                    <ImagePlus size={15} />
+                    <span>{refImgName ? 'Cambiar referencia' : 'Subir imagen de referencia'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleImagePick(e, 'referencia')}
+                      style={{ display: 'none' }}
+                    />
                   </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImagePick(e, 'referencia')}
-                    style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', width: '100%' }}
-                  />
                   {refImgPreview && (
                     <div style={{ position: 'relative' }}>
                       <img
@@ -332,16 +338,19 @@ export const CotizadorMurales: React.FC<CotizadorMuralesProps> = ({ whatsappNume
                 </div>
 
                 <div className="cotizador-upload-card">
-                  <label className="cotizador-field-label" style={{ marginBottom: 0 }}>
-                    <ImagePlus size={14} style={{ display: 'inline', marginRight: 5 }} />
+                  <span className="cotizador-field-label" style={{ marginBottom: 0 }}>
                     Foto del muro a pintarse (opcional)
+                  </span>
+                  <label className="cotizador-upload-btn">
+                    <ImagePlus size={15} />
+                    <span>{muroImgName ? 'Cambiar foto del muro' : 'Subir foto del muro'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleImagePick(e, 'muro')}
+                      style={{ display: 'none' }}
+                    />
                   </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImagePick(e, 'muro')}
-                    style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', width: '100%' }}
-                  />
                   {muroImgPreview && (
                     <div style={{ position: 'relative' }}>
                       <img
