@@ -46,6 +46,8 @@ export const ObrasPage: React.FC = () => {
   const [activeImage, setActiveImage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
   const [wantFrameOption, setWantFrameOption] = useState<boolean>(false);
+  const [selectedPrintMedidaIdx, setSelectedPrintMedidaIdx] = useState<number>(0);
+  const [selectedPrintPapelIdx, setSelectedPrintPapelIdx] = useState<number>(0);
 
   const loadObras = useCallback(async () => {
     setLoadingObras(true);
@@ -71,6 +73,20 @@ export const ObrasPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
 
+  const initObraSelection = useCallback((obra: Obra) => {
+    setSelectedObra(obra);
+    setQuantity(1);
+    setWantFrameOption(false);
+    setSelectedPrintMedidaIdx(0);
+    setSelectedPrintPapelIdx(0);
+    const papeles =
+      obra.categoria === 'prints'
+        ? (obra.print_papeles || []).filter((p) => p.nombre.trim().length > 0)
+        : [];
+    const firstPaperImg = papeles[0]?.imagen?.trim();
+    setActiveImage(firstPaperImg || obra.imagen_principal);
+  }, []);
+
   // Abrir ficha automáticamente si viene ?obra=<id> (por ejemplo desde la espiral 3D)
   useEffect(() => {
     const obraId = searchParams.get('obra');
@@ -79,18 +95,13 @@ export const ObrasPage: React.FC = () => {
         filteredObras.find((o) => o.id === obraId) ||
         obras.find((o) => o.id === obraId);
       if (found) {
-        setSelectedObra(found);
-        setActiveImage(found.imagen_principal);
-        setQuantity(1);
+        initObraSelection(found);
       }
     }
-  }, [filteredObras, obras, searchParams]);
+  }, [filteredObras, obras, searchParams, initObraSelection]);
 
   const openFicha = (obra: Obra) => {
-    setSelectedObra(obra);
-    setActiveImage(obra.imagen_principal);
-    setQuantity(1);
-    setWantFrameOption(false);
+    initObraSelection(obra);
     setOrderFeedback(null);
     setSearchParams({ obra: obra.id });
   };
@@ -102,6 +113,40 @@ export const ObrasPage: React.FC = () => {
     setSearchParams({});
   };
 
+  // Medidas y papeles activos para Prints (solo medidas marcadas como disponibles)
+  const activePrintMedidas =
+    selectedObra?.categoria === 'prints'
+      ? (selectedObra.print_medidas || []).filter(
+          (m) => m.disponible && m.medida.trim().length > 0
+        )
+      : [];
+  const activePrintPapeles =
+    selectedObra?.categoria === 'prints'
+      ? (selectedObra.print_papeles || []).filter((p) => p.nombre.trim().length > 0)
+      : [];
+
+  const chosenPrintMedida = activePrintMedidas[selectedPrintMedidaIdx] || null;
+  const chosenPrintPapel = activePrintPapeles[selectedPrintPapelIdx] || null;
+
+  const computeEffectivePrice = (): number | null => {
+    if (!selectedObra) return null;
+    if (!selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco) {
+      return selectedObra.precio_con_marco;
+    }
+    const basePrice =
+      chosenPrintMedida?.precio !== null && chosenPrintMedida?.precio !== undefined
+        ? chosenPrintMedida.precio
+        : selectedObra.precio;
+    if (basePrice === null || basePrice === undefined) return null;
+    const paperExtra = chosenPrintPapel?.precio_extra ? Number(chosenPrintPapel.precio_extra) : 0;
+    return basePrice + paperExtra;
+  };
+
+  const effectivePrice = computeEffectivePrice();
+  const effectiveDimensiones =
+    chosenPrintMedida?.medida || selectedObra?.dimensiones || 'Por confirmar';
+  const effectiveSoporte = chosenPrintPapel?.nombre || selectedObra?.soporte || '';
+
   const handleConfirmPurchase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedObra) return;
@@ -109,15 +154,17 @@ export const ObrasPage: React.FC = () => {
     setSubmitting(true);
     setOrderFeedback(null);
 
-    const activePrice =
-      !selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco
-        ? selectedObra.precio_con_marco
-        : selectedObra.precio;
+    const activePrice = effectivePrice;
+    const variantParts = [
+      chosenPrintMedida ? `Medida: ${chosenPrintMedida.medida}` : '',
+      chosenPrintPapel ? `Papel: ${chosenPrintPapel.nombre}` : '',
+    ].filter(Boolean);
+    const variantLabel = variantParts.length > 0 ? ` [${variantParts.join(' · ')}]` : '';
 
     try {
       await registrarPedido({
         obra_id: selectedObra.id,
-        obra_titulo: selectedObra.titulo,
+        obra_titulo: `${selectedObra.titulo}${variantLabel}`,
         cantidad: quantity,
         precio_unitario: activePrice,
         nombre_cliente: nombreCliente.trim(),
@@ -131,7 +178,9 @@ export const ObrasPage: React.FC = () => {
         ? ' (Con marco opcional)'
         : '';
 
-      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${selectedObra.dimensiones})${frameNote} - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
+      const waMessage = `Hola MarPled, vi tu página y me gustaría mayor información sobre la compra de la obra "${selectedObra.titulo}" (${selectedObra.tecnica}, ${effectiveDimensiones}${
+        chosenPrintPapel ? `, Papel: ${chosenPrintPapel.nombre}` : ''
+      })${frameNote} - Cantidad: ${quantity}. Mi nombre es ${nombreCliente.trim()}.`;
       const waUrl = buildWhatsAppUrl(config.whatsapp_numero, waMessage);
 
       setOrderFeedback(
@@ -158,7 +207,15 @@ export const ObrasPage: React.FC = () => {
   };
 
   const allImages = selectedObra
-    ? [selectedObra.imagen_principal, ...(selectedObra.imagenes_detalle || [])].filter(Boolean)
+    ? Array.from(
+        new Set(
+          [
+            selectedObra.imagen_principal,
+            ...activePrintPapeles.map((p) => p.imagen),
+            ...(selectedObra.imagenes_detalle || []),
+          ].filter(Boolean)
+        )
+      )
     : [];
 
   return (
@@ -302,10 +359,38 @@ export const ObrasPage: React.FC = () => {
                     <KineticText text={obra.titulo} variant="subtitle" />
                   </h2>
                   <p className="obra-card-tech">
-                    {obra.tecnica} — {obra.dimensiones}
+                    {obra.tecnica} —{' '}
+                    {obra.categoria === 'prints' &&
+                    (obra.print_medidas || []).some((m) => m.disponible && m.medida.trim())
+                      ? (obra.print_medidas || [])
+                          .filter((m) => m.disponible && m.medida.trim())
+                          .map((m) => m.medida)
+                          .join(' · ')
+                      : obra.dimensiones}
                   </p>
                   <div className="obra-card-footer">
-                    <span>{formatUsd(obra.precio)}</span>
+                    <span>
+                      {(() => {
+                        if (obra.categoria === 'prints') {
+                          const preciosActivos = (obra.print_medidas || [])
+                            .filter(
+                              (m) =>
+                                m.disponible &&
+                                m.medida.trim().length > 0 &&
+                                m.precio !== null &&
+                                m.precio !== undefined
+                            )
+                            .map((m) => Number(m.precio));
+                          if (preciosActivos.length > 1) {
+                            return `Desde ${formatUsd(Math.min(...preciosActivos))}`;
+                          }
+                          if (preciosActivos.length === 1) {
+                            return formatUsd(preciosActivos[0]);
+                          }
+                        }
+                        return formatUsd(obra.precio);
+                      })()}
+                    </span>
                     <span style={{ fontSize: '0.78rem', color: 'var(--petrol-glow)' }}>
                       Ver ficha →
                     </span>
@@ -375,12 +460,59 @@ export const ObrasPage: React.FC = () => {
                   {selectedObra.titulo}
                 </h2>
                 <div style={{ fontSize: '1.35rem', fontWeight: 600, color: '#9be8e0', marginTop: '0.55rem' }}>
-                  {formatUsd(
-                    !selectedObra.enmarcado && wantFrameOption && selectedObra.precio_con_marco
-                      ? selectedObra.precio_con_marco
-                      : selectedObra.precio
-                  )}
+                  {formatUsd(effectivePrice)}
                 </div>
+
+                {/* Selector de Medidas disponibles para Prints (solo las activadas en /admin) */}
+                {activePrintMedidas.length > 0 && (
+                  <div style={{ marginTop: '0.85rem' }}>
+                    <div className="spec-label" style={{ marginBottom: '0.45rem' }}>
+                      Medidas disponibles
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                      {activePrintMedidas.map((m, idx) => (
+                        <button
+                          key={`${m.medida}-${idx}`}
+                          type="button"
+                          className={`filter-pill ${selectedPrintMedidaIdx === idx ? 'active' : ''}`}
+                          style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
+                          onClick={() => setSelectedPrintMedidaIdx(idx)}
+                        >
+                          {m.medida}
+                          {m.precio !== null && m.precio !== undefined
+                            ? ` (${formatUsd(m.precio)})`
+                            : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selector de Calidad / Tipo de Papel para Prints (cambia la imagen automáticamente) */}
+                {activePrintPapeles.length > 0 && (
+                  <div style={{ marginTop: '0.85rem' }}>
+                    <div className="spec-label" style={{ marginBottom: '0.45rem' }}>
+                      Calidad / Tipo de papel
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                      {activePrintPapeles.map((papel, idx) => (
+                        <button
+                          key={`${papel.nombre}-${idx}`}
+                          type="button"
+                          className={`filter-pill ${selectedPrintPapelIdx === idx ? 'active' : ''}`}
+                          style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
+                          onClick={() => {
+                            setSelectedPrintPapelIdx(idx);
+                            setActiveImage(papel.imagen || selectedObra.imagen_principal);
+                          }}
+                        >
+                          {papel.nombre}
+                          {papel.precio_extra ? ` (+${formatUsd(papel.precio_extra)})` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Selector opcional Con / Sin marco si la obra no está ya enmarcada y tiene precio con marco */}
                 {!selectedObra.enmarcado && selectedObra.precio_con_marco ? (
@@ -415,12 +547,14 @@ export const ObrasPage: React.FC = () => {
                   <div className="spec-value">{selectedObra.tecnica}</div>
                 </div>
                 <div>
-                  <div className="spec-label">Soporte</div>
-                  <div className="spec-value">{selectedObra.soporte}</div>
+                  <div className="spec-label">Soporte / Papel</div>
+                  <div className="spec-value">{effectiveSoporte}</div>
                 </div>
                 <div>
-                  <div className="spec-label">Medidas (sin marco)</div>
-                  <div className="spec-value">{selectedObra.dimensiones || 'Por confirmar'}</div>
+                  <div className="spec-label">
+                    {activePrintMedidas.length > 0 ? 'Medida seleccionada' : 'Medidas (sin marco)'}
+                  </div>
+                  <div className="spec-value">{effectiveDimensiones}</div>
                 </div>
                 <div>
                   <div className="spec-label">Enmarcado</div>
@@ -536,7 +670,9 @@ export const ObrasPage: React.FC = () => {
                   {selectedObra.titulo}
                 </h3>
                 <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: '0.25rem' }}>
-                  Cantidad: {quantity} · {formatUsd(selectedObra.precio)}
+                  Cantidad: {quantity} · {formatUsd(effectivePrice)}
+                  {chosenPrintMedida ? ` · ${chosenPrintMedida.medida}` : ''}
+                  {chosenPrintPapel ? ` · ${chosenPrintPapel.nombre}` : ''}
                 </p>
               </div>
               <button

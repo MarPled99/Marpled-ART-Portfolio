@@ -9,6 +9,18 @@ export interface ProyectoDisciplina {
   imagenes: string[];
 }
 
+export interface PrintMedidaOption {
+  medida: string;
+  disponible: boolean;
+  precio?: number | null;
+}
+
+export interface PrintPapelOption {
+  nombre: string;
+  imagen: string;
+  precio_extra?: number | null;
+}
+
 export interface Obra {
   id: string;
   titulo: string;
@@ -20,6 +32,8 @@ export interface Obra {
   enmarcado?: boolean;
   dimensiones_con_marco?: string | null;
   precio_con_marco?: number | null;
+  print_medidas?: PrintMedidaOption[];
+  print_papeles?: PrintPapelOption[];
   serie?: string | null;
   precio: number | null;
   estado: EstadoObra;
