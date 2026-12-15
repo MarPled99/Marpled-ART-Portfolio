@@ -25,6 +25,7 @@ export const Navbar: React.FC = () => {
   const { isPlaying, toggle, currentTrackLabel } = useAmbientAudio(config.pistas_audio);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSubmenu, setMobileSubmenu] = useState<string | null>('obras');
   const [contactOpen, setContactOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -96,11 +97,24 @@ export const Navbar: React.FC = () => {
     <>
       <header className="site-header" ref={headerRef}>
         <div className="header-inner">
-          {/* 1. Logo MarPled */}
-          <Link to="/" className="brand-logo" aria-label="MarPled Inicio">
-            <img src="/assets/identidad/logo-marpledart.svg" alt="Logo MarPled" />
-            <span className="brand-name">MarPled</span>
-          </Link>
+          {/* 1. Logo MarPled + botón menú móvil junto al logo en la cápsula flotante */}
+          <div className="brand-cluster">
+            <Link to="/" className="brand-logo" aria-label="MarPled Inicio">
+              <img src="/assets/identidad/logo-marpledart.svg" alt="Logo MarPled" />
+              <span className="brand-name">MarPled</span>
+            </Link>
+
+            <button
+              type="button"
+              className={`mobile-menu-btn ${mobileOpen ? 'open' : ''}`}
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú principal'}
+              aria-expanded={mobileOpen}
+            >
+              {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+              <span className="mobile-menu-label">Menú</span>
+            </button>
+          </div>
 
           {/* Navegación Central (orden exacto) */}
           <nav className="nav-desktop" aria-label="Navegación principal">
@@ -315,105 +329,176 @@ export const Navbar: React.FC = () => {
             >
               Hablemos
             </button>
-
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            >
-              {mobileOpen ? <X size={19} /> : <Menu size={19} />}
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Menú móvil colapsable (mantiene visibles Logo, MÚSICA y Hablemos arriba) */}
+      {/* Ventana flotante centrada de navegación móvil con subtemas desplegables hacia abajo */}
       {mobileOpen && (
-        <div className="mobile-drawer" role="dialog" aria-label="Menú móvil">
-          <div className="mobile-link-group">
-            <p className="mobile-section-title">Inicio</p>
-            <button
-              type="button"
-              className="mobile-link"
-              onClick={() => goToAnchor('#inicio')}
-            >
-              Galería de Obras
-            </button>
-            <button
-              type="button"
-              className="mobile-link"
-              onClick={() => goToAnchor('#statement')}
-            >
-              Statement
-            </button>
-          </div>
+        <div
+          className="mobile-floating-backdrop"
+          onClick={() => setMobileOpen(false)}
+          role="presentation"
+        >
+          <nav
+            className="mobile-floating-card"
+            role="dialog"
+            aria-label="Menú móvil principal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Inicio */}
+            <div className="mobile-accordion-item">
+              <button
+                type="button"
+                className={`mobile-accordion-trigger ${mobileSubmenu === 'inicio' ? 'open' : ''}`}
+                onClick={() => setMobileSubmenu(mobileSubmenu === 'inicio' ? null : 'inicio')}
+              >
+                <span>Inicio</span>
+                <ChevronDown size={16} className="mobile-chevron" />
+              </button>
+              {mobileSubmenu === 'inicio' && (
+                <div className="mobile-accordion-panel">
+                  <button
+                    type="button"
+                    className="mobile-sublink"
+                    onClick={() => goToAnchor('#inicio')}
+                  >
+                    Galería de Obras
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-sublink"
+                    onClick={() => goToAnchor('#statement')}
+                  >
+                    Statement
+                  </button>
+                </div>
+              )}
+            </div>
 
-          <div className="mobile-link-group">
-            <p className="mobile-section-title">Obras Disponibles</p>
-            <Link to="/obras/dibujo" className="mobile-link">
-              Dibujo
-            </Link>
-            <Link to="/obras/pintura" className="mobile-link">
-              Pintura
-            </Link>
-            <Link to="/obras/grabado" className="mobile-link">
-              Grabado
-            </Link>
-            <Link to="/obras/prints" className="mobile-link">
-              Prints
-            </Link>
-          </div>
+            {/* Obras Disponibles */}
+            <div className="mobile-accordion-item">
+              <button
+                type="button"
+                className={`mobile-accordion-trigger ${mobileSubmenu === 'obras' ? 'open' : ''}`}
+                onClick={() => setMobileSubmenu(mobileSubmenu === 'obras' ? null : 'obras')}
+              >
+                <span>Obras Disponibles</span>
+                <ChevronDown size={16} className="mobile-chevron" />
+              </button>
+              {mobileSubmenu === 'obras' && (
+                <div className="mobile-accordion-panel">
+                  <Link to="/obras/dibujo" className="mobile-sublink">
+                    Dibujo
+                  </Link>
+                  <Link to="/obras/pintura" className="mobile-sublink">
+                    Pintura
+                  </Link>
+                  <Link to="/obras/grabado" className="mobile-sublink">
+                    Grabado
+                  </Link>
+                  <Link to="/obras/prints" className="mobile-sublink">
+                    Prints
+                  </Link>
+                  <Link to="/obras" className="mobile-sublink">
+                    Ver todo el catálogo
+                  </Link>
+                </div>
+              )}
+            </div>
 
-          <div className="mobile-link-group">
-            <p className="mobile-section-title">Proyectos</p>
-            {proyectos.map((p) => (
-              <Link key={p.id} to={`/proyectos/${p.slug}`} className="mobile-link">
-                {p.titulo}
+            {/* Proyectos */}
+            <div className="mobile-accordion-item">
+              <button
+                type="button"
+                className={`mobile-accordion-trigger ${mobileSubmenu === 'proyectos' ? 'open' : ''}`}
+                onClick={() => setMobileSubmenu(mobileSubmenu === 'proyectos' ? null : 'proyectos')}
+              >
+                <span>Proyectos</span>
+                <ChevronDown size={16} className="mobile-chevron" />
+              </button>
+              {mobileSubmenu === 'proyectos' && (
+                <div className="mobile-accordion-panel">
+                  {proyectos.map((p) => (
+                    <Link key={p.id} to={`/proyectos/${p.slug}`} className="mobile-sublink">
+                      {p.titulo} ({p.anio})
+                    </Link>
+                  ))}
+                  <Link to="/proyectos" className="mobile-sublink">
+                    Todos los proyectos
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Servicios */}
+            <div className="mobile-accordion-item">
+              <button
+                type="button"
+                className={`mobile-accordion-trigger ${mobileSubmenu === 'servicios' ? 'open' : ''}`}
+                onClick={() => setMobileSubmenu(mobileSubmenu === 'servicios' ? null : 'servicios')}
+              >
+                <span>Servicios</span>
+                <ChevronDown size={16} className="mobile-chevron" />
+              </button>
+              {mobileSubmenu === 'servicios' && (
+                <div className="mobile-accordion-panel">
+                  <Link to="/servicios#murales" className="mobile-sublink">
+                    Murales
+                  </Link>
+                  <Link to="/servicios#retratos" className="mobile-sublink">
+                    Retratos
+                  </Link>
+                  <Link to="/servicios#tatuajes" className="mobile-sublink">
+                    Tatuajes personalizados
+                  </Link>
+                  <Link to="/servicios#digitalizacion-vhs" className="mobile-sublink">
+                    Digitalización de cintas VHS
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Biografía */}
+            <div className="mobile-accordion-item">
+              <Link to="/biografia" className="mobile-accordion-trigger mobile-direct-link">
+                <span>Biografía</span>
               </Link>
-            ))}
-          </div>
+            </div>
 
-          <div className="mobile-link-group">
-            <p className="mobile-section-title">Servicios</p>
-            <Link to="/servicios#murales" className="mobile-link">
-              Murales
-            </Link>
-            <Link to="/servicios#retratos" className="mobile-link">
-              Retratos
-            </Link>
-            <Link to="/servicios#tatuajes" className="mobile-link">
-              Tatuajes personalizados
-            </Link>
-            <Link to="/servicios#digitalizacion-vhs" className="mobile-link">
-              Digitalización de cintas VHS
-            </Link>
-          </div>
-
-          <div className="mobile-link-group">
-            <Link to="/biografia" className="mobile-link">
-              Biografía
-            </Link>
-          </div>
-
-          <div className="mobile-link-group" style={{ borderBottom: 'none' }}>
-            <p className="mobile-section-title">Mediagua Studio</p>
-            <Link to="/mediagua-studio#cursos" className="mobile-link">
-              Cursos y Talleres
-            </Link>
-            <Link to="/mediagua-studio#inscripcion" className="mobile-link">
-              Formularios de Inscripción
-            </Link>
-            <a
-              href={config.drive_url}
-              target="_blank"
-              rel="noreferrer"
-              className="mobile-link"
-            >
-              <span>DRIVE — Material PDF about ART</span>
-              <ExternalLink size={16} />
-            </a>
-          </div>
+            {/* Mediagua Studio */}
+            <div className="mobile-accordion-item" style={{ borderBottom: 'none' }}>
+              <button
+                type="button"
+                className={`mobile-accordion-trigger mobile-studio-trigger ${
+                  mobileSubmenu === 'mediagua' ? 'open' : ''
+                }`}
+                onClick={() => setMobileSubmenu(mobileSubmenu === 'mediagua' ? null : 'mediagua')}
+              >
+                <span>MEDIAGUA STUDIO</span>
+                <ChevronDown size={16} className="mobile-chevron" />
+              </button>
+              {mobileSubmenu === 'mediagua' && (
+                <div className="mobile-accordion-panel">
+                  <Link to="/mediagua-studio#cursos" className="mobile-sublink">
+                    Cursos y Talleres
+                  </Link>
+                  <Link to="/mediagua-studio#inscripcion" className="mobile-sublink">
+                    Formularios de Inscripción
+                  </Link>
+                  <a
+                    href={config.drive_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mobile-sublink"
+                  >
+                    <span>DRIVE — Material PDF about ART</span>
+                    <ExternalLink size={14} />
+                  </a>
+                </div>
+              )}
+            </div>
+          </nav>
         </div>
       )}
 
