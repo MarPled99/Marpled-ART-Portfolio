@@ -28,6 +28,7 @@
   perspective: 1120px;
   perspective-origin: 50% 50%;
   overflow: hidden;
+  touch-action: pan-y;
 }
 
 /* Halo cilíndrico sutil para reforzar la percepción de volumen espacial */
@@ -58,6 +59,7 @@
   width: 0;
   height: 0;
   transform-style: preserve-3d;
+  will-change: transform;
   z-index: 2;
 }
 
@@ -73,7 +75,7 @@
   box-shadow: 0 28px 65px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(245, 242, 235, 0.14);
   transform-style: preserve-3d;
   backface-visibility: visible;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
   cursor: url('/assets/identidad/cursor.svg') 13 4, pointer;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -178,9 +180,23 @@
   border: 1px solid rgba(245, 242, 235, 0.12);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .helix-section {
     height: 125vh;
+  }
+  .helix-viewport {
+    perspective: 860px;
+  }
+  .helix-card {
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    contain: layout style paint;
+  }
+  .helix-cylinder-aura {
+    display: none;
+  }
+  .helix-hint {
+    backdrop-filter: none;
+    background: rgba(8, 12, 12, 0.86);
   }
   .helix-overlay-center {
     padding: 1.2rem 1.25rem;

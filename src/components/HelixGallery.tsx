@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { SpiralItem } from '../types/database';
 import { KineticText } from './KineticText';
 import './HelixGallery.css';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const SPIRAL_THUMB_IDS = new Set([
   'obra-ats',
@@ -90,19 +86,24 @@ export const HelixGallery: React.FC = () => {
     if (!sectionEl || duplicatedItems.length === 0) return;
 
     const count = duplicatedItems.length;
-    let rafId = 0;
-    let isVisible = true;
-    let autoDrift = 0;
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Estado de scroll con inercia suave sincronizado con GSAP ScrollTrigger
-    const scrollState = { target: 0, current: 0 };
+    let rafId = 0;
+    let heroVisible = true;
+    let lastT = performance.now();
+    let lastY = window.scrollY;
+    let vel = 0;
+    let rot = 0;
+    let verticalDrift = 0;
 
     const metrics = {
       R: 420,
       cw: 220,
       ch: 280,
-      stepY: 115,
-      stepDeg: 32,
+      stepY: 88,
+      stepDeg: 42,
       total: 0,
     };
 
@@ -124,92 +125,85 @@ export const HelixGallery: React.FC = () => {
         metrics.ch = 278;
         metrics.stepY = 88;
       }
-      // Paso angular firme para dibujar vueltas claras de un cilindro 3D
       metrics.stepDeg = 42;
       metrics.total = count * metrics.stepY;
 
       cardsRef.current.forEach((card) => {
         if (!card) return;
-        card.style.width = `${metrics.cw}px`;
-        card.style.height = `${metrics.ch}px`;
-        card.style.marginLeft = `${-metrics.cw / 2}px`;
-        card.style.marginTop = `${-metrics.ch / 2}px`;
+        card.style.width = `${metrics.cw.toFixed(0)}px`;
+        card.style.height = `${metrics.ch.toFixed(0)}px`;
+        card.style.marginLeft = `${(-metrics.cw / 2).toFixed(0)}px`;
+        card.style.marginTop = `${(-metrics.ch / 2).toFixed(0)}px`;
       });
     };
 
     recalcMetrics();
-    window.addEventListener('resize', recalcMetrics);
+    window.addEventListener('resize', recalcMetrics, { passive: true });
 
-    const trigger = ScrollTrigger.create({
-      trigger: sectionEl,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => {
-        scrollState.target = self.progress * metrics.total * 1.45;
-      },
-    });
+    const renderHelix = (t: number) => {
+      if (!heroVisible) return;
 
-    const renderFrame = () => {
-      if (!isVisible) return;
+      // Delta-time acotado para fluidez constante independiente de la tasa de refresco (60Hz/120Hz/144Hz)
+      const dt = Math.min(64, Math.max(0, t - lastT)) / 1000;
+      lastT = t;
 
-      // Inercia suave + rotación continua orgánica sobre el eje del cilindro
-      autoDrift += 0.48;
-      scrollState.current += (scrollState.target - scrollState.current) * 0.085;
-      const shift = scrollState.current + autoDrift;
+      // Inercia y fricción sedosa basada en velocidad real de scroll
+      const currentScrollY = window.scrollY;
+      const dy = currentScrollY - lastY;
+      lastY = currentScrollY;
+
+      vel += dy * 0.06;
+      vel *= 0.92;
+
+      if (!reduce) {
+        rot += dt * 9 + vel;
+        verticalDrift += dt * 26 + vel * 2.4;
+      }
+
       const total = metrics.total || 1;
-      const spinOffsetDeg = shift * 0.24;
+      const radiusFixed = metrics.R.toFixed(0);
 
       for (let i = 0; i < count; i++) {
-        const card = cardsRef.current[i];
-        if (!card) continue;
+        const el = cardsRef.current[i];
+        if (!el) continue;
 
-        // Aritmética modular para bucle vertical infinito sin saltos
-        const rawMod = ((i * metrics.stepY - shift) % total + total) % total;
+        // Bucle vertical infinito sin saltos con aritmética modular
+        const rawMod = (((i * metrics.stepY - verticalDrift) % total) + total) % total;
         const y = rawMod - total / 2;
 
-        // Ángulo helicoidal alrededor del cilindro 3D
-        const ang = (y / metrics.stepY) * metrics.stepDeg + spinOffsetDeg;
+        // Ángulo helicoidal continuo alrededor del cilindro 3D
+        const ang = (y / metrics.stepY) * metrics.stepDeg + rot;
         const rad = (ang * Math.PI) / 180;
         const face = (Math.cos(rad) + 1) / 2;
 
-        // Profundidad volumétrica: en móvil usar solo transform + opacity (GPU puro 60fps sin filter blur)
         const edgeFade = Math.max(0, 1 - Math.abs(y) / (total * 0.46));
-        const opacity = (0.18 + Math.pow(face, 1.35) * 0.82) * Math.min(1, edgeFade * 1.45);
+        const opacity = (0.16 + Math.pow(face, 1.45) * 0.84) * Math.min(1, edgeFade * 1.45);
 
-        card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotateY(${ang.toFixed(
+        // Aceleración pura por GPU: translate3d + opacity sin filter:blur por frame
+        el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) rotateY(${ang.toFixed(
           2
-        )}deg) translateZ(${metrics.R.toFixed(1)}px)`;
-        card.style.opacity = opacity.toFixed(3);
-
-        if (window.innerWidth >= 768) {
-          const brightness = 0.24 + Math.pow(face, 1.2) * 0.82;
-          const blurPx = face < 0.35 ? (0.35 - face) * 6.5 : 0;
-          card.style.filter =
-            blurPx > 0.1
-              ? `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`
-              : `brightness(${brightness.toFixed(3)})`;
-        } else {
-          card.style.filter = 'none';
-        }
-        card.style.pointerEvents = face > 0.46 && opacity > 0.25 ? 'auto' : 'none';
-        card.style.zIndex = String(Math.round(face * 36));
+        )}deg) translateZ(${radiusFixed}px)`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.pointerEvents = face > 0.48 && opacity > 0.25 ? 'auto' : 'none';
+        el.style.zIndex = String(Math.round(face * 36));
       }
 
-      rafId = window.requestAnimationFrame(renderFrame);
+      rafId = window.requestAnimationFrame(renderHelix);
     };
 
-    // IntersectionObserver para pausar el bucle rAF cuando #inicio salga del viewport
+    // IntersectionObserver: pausa el bucle cuando la hélice sale del viewport para ahorrar CPU/GPU
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
         const nowVisible = entry.isIntersecting;
-        if (nowVisible && !isVisible) {
-          isVisible = true;
-          rafId = window.requestAnimationFrame(renderFrame);
-        } else if (!nowVisible && isVisible) {
-          isVisible = false;
+        if (nowVisible && !heroVisible) {
+          heroVisible = true;
+          lastT = performance.now();
+          lastY = window.scrollY;
+          rafId = window.requestAnimationFrame(renderHelix);
+        } else if (!nowVisible && heroVisible) {
+          heroVisible = false;
           window.cancelAnimationFrame(rafId);
         }
       },
@@ -217,13 +211,12 @@ export const HelixGallery: React.FC = () => {
     );
 
     observer.observe(sectionEl);
-    rafId = window.requestAnimationFrame(renderFrame);
+    rafId = window.requestAnimationFrame(renderHelix);
 
     return () => {
-      isVisible = false;
+      heroVisible = false;
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
-      trigger.kill();
       window.removeEventListener('resize', recalcMetrics);
     };
   }, [duplicatedItems]);
