@@ -99,6 +99,8 @@ export const AdminPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('obras');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState<boolean>(false);
+  const [savingObra, setSavingObra] = useState<boolean>(false);
 
   // Pedidos e inscripciones desde Supabase (o demo)
   const [pedidosLive, setPedidosLive] = useState<PedidoObra[]>([]);
@@ -158,9 +160,10 @@ export const AdminPage: React.FC = () => {
   const pedidos = isSupabaseConfigured ? pedidosLive : pedidosDemo;
   const inscripciones = isSupabaseConfigured ? inscripcionesLive : inscripcionesDemo;
 
-  const notify = (msg: string) => {
+  const notify = (msg: string, isError: boolean = false) => {
+    setStatusIsError(isError);
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(null), 4500);
+    setTimeout(() => setStatusMsg(null), isError ? 9000 : 4500);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -185,39 +188,79 @@ export const AdminPage: React.FC = () => {
   // --- CRUD OBRAS ---
   const handleSaveObra = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavingObra(true);
     const detalles = obraDetallesText
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-    const payload: Omit<Obra, 'id'> = {
-      ...obraForm,
+
+    const { created_at: _createdAt, ...cleanForm } = obraForm;
+    const payload: Omit<Obra, 'id' | 'created_at'> = {
+      ...cleanForm,
+      anio: Number(cleanForm.anio) || new Date().getFullYear(),
+      precio:
+        cleanForm.precio === null || cleanForm.precio === undefined || Number.isNaN(Number(cleanForm.precio))
+          ? null
+          : Number(cleanForm.precio),
       imagenes_detalle: detalles,
-      stock: obraForm.es_seriada ? Math.max(0, Number(obraForm.stock)) : obraForm.estado === 'vendido' ? 0 : 1,
+      stock: cleanForm.es_seriada
+        ? Math.max(0, Number(cleanForm.stock))
+        : cleanForm.estado === 'vendido'
+        ? 0
+        : 1,
     };
 
-    if (supabase) {
-      const { error } = editingObraId
-        ? await supabase.from('obras').update(payload).eq('id', editingObraId)
-        : await supabase.from('obras').insert(payload);
-      if (error) {
-        notify(`Error al guardar obra: ${error.message}`);
-        return;
-      }
-      await refreshAll();
-    } else {
-      if (editingObraId) {
-        setObrasLocal((prev) =>
-          prev.map((o) => (o.id === editingObraId ? { ...payload, id: editingObraId } : o))
-        );
-      } else {
-        setObrasLocal((prev) => [{ ...payload, id: `obra-${Date.now()}` }, ...prev]);
-      }
-    }
+    try {
+      if (supabase) {
+        const isUuid =
+          editingObraId !== null &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingObraId);
 
-    setEditingObraId(null);
-    setObraForm(EMPTY_OBRA);
-    setObraDetallesText('');
-    notify('Obra guardada correctamente.');
+        if (editingObraId && !isUuid) {
+          notify(
+            'Esta obra proviene del respaldo local (no de Supabase). Pulsa "Recargar" arriba para traer las obras reales de Supabase.',
+            true
+          );
+          return;
+        }
+
+        const res = editingObraId
+          ? await supabase
+              .from('obras')
+              .update(payload)
+              .eq('id', editingObraId)
+              .select('id')
+          : await supabase.from('obras').insert(payload).select('id');
+
+        if (res.error) {
+          notify(`Error de Supabase al guardar obra: ${res.error.message}`, true);
+          return;
+        }
+        if (!res.data || res.data.length === 0) {
+          notify(
+            'Supabase no actualizó ninguna fila. Cierra sesión y vuelve a entrar en /admin, o verifica las políticas RLS de "obras".',
+            true
+          );
+          return;
+        }
+        await refreshAll();
+      } else {
+        if (editingObraId) {
+          setObrasLocal((prev) =>
+            prev.map((o) => (o.id === editingObraId ? { ...payload, id: editingObraId } : o))
+          );
+        } else {
+          setObrasLocal((prev) => [{ ...payload, id: `obra-${Date.now()}` }, ...prev]);
+        }
+      }
+
+      setEditingObraId(null);
+      setObraForm(EMPTY_OBRA);
+      setObraDetallesText('');
+      notify('¡Obra actualizada y guardada en Supabase correctamente!');
+    } finally {
+      setSavingObra(false);
+    }
   };
 
   const handleDeleteObra = async (id: string) => {
@@ -515,19 +558,29 @@ export const AdminPage: React.FC = () => {
 
         {statusMsg && (
           <div
+            role="status"
             style={{
+              position: 'fixed',
+              right: '1.5rem',
+              bottom: '1.5rem',
+              zIndex: 250,
+              maxWidth: '420px',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.55rem',
-              padding: '0.85rem 1.15rem',
-              borderRadius: 'var(--radius-sm)',
-              background: 'rgba(15, 61, 62, 0.5)',
-              border: '1px solid var(--border-petrol)',
-              marginBottom: '1.5rem',
+              gap: '0.6rem',
+              padding: '0.95rem 1.25rem',
+              borderRadius: 'var(--radius-md)',
+              background: statusIsError ? 'rgba(127, 29, 29, 0.94)' : 'rgba(15, 61, 62, 0.95)',
+              border: statusIsError
+                ? '1px solid rgba(248, 113, 113, 0.6)'
+                : '1px solid var(--petrol-glow)',
+              boxShadow: '0 18px 50px rgba(0, 0, 0, 0.7)',
               fontSize: '0.9rem',
+              color: '#f5f2eb',
             }}
           >
-            <CheckCircle2 size={18} color="#2ea399" /> {statusMsg}
+            <CheckCircle2 size={18} color={statusIsError ? '#fca5a5' : '#2ea399'} style={{ flexShrink: 0 }} />
+            <span>{statusMsg}</span>
           </div>
         )}
 
@@ -732,8 +785,18 @@ export const AdminPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', gap: '0.65rem' }}>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
-                  <Save size={16} /> {editingObraId ? 'Actualizar Obra' : 'Crear Obra'}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={savingObra}
+                >
+                  <Save size={16} />{' '}
+                  {savingObra
+                    ? 'Guardando...'
+                    : editingObraId
+                    ? 'Actualizar Obra'
+                    : 'Crear Obra'}
                 </button>
                 {editingObraId && (
                   <button
@@ -796,9 +859,10 @@ export const AdminPage: React.FC = () => {
                     style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
                     onClick={() => {
                       setEditingObraId(o.id);
-                      const { id: _id, ...rest } = o;
+                      const { id: _id, created_at: _ca, ...rest } = o;
                       setObraForm(rest);
                       setObraDetallesText((o.imagenes_detalle || []).join('\n'));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
                     Editar
