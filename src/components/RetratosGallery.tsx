@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, ZoomIn } from 'lucide-react';
-import { playBubblePop, playPencilStroke } from '../utils/uiSound';
+import {
+  playBubblePop,
+  startGalleryHoverAmbience,
+  stopGalleryHoverAmbience,
+} from '../utils/uiSound';
 import './RetratosGallery.css';
 
 interface RetratosGalleryProps {
@@ -31,6 +35,12 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
     return () => window.clearInterval(timer);
   }, [total, isPlaying, isHovered]);
 
+  useEffect(() => {
+    return () => {
+      stopGalleryHoverAmbience();
+    };
+  }, []);
+
   if (total === 0) return null;
 
   const safeIdx = activeIdx % total;
@@ -49,7 +59,7 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
   const handleStageMouseEnter = () => {
     if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       setZoomActive(true);
-      playPencilStroke(false);
+      startGalleryHoverAmbience();
     }
   };
 
@@ -65,6 +75,7 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
   const handleStageMouseLeave = () => {
     setZoomActive(false);
     setZoomPos({ x: 50, y: 50 });
+    stopGalleryHoverAmbience();
   };
 
   return (
@@ -180,14 +191,6 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
               onClick={() => {
                 playBubblePop('soft');
                 setActiveIdx(idx);
-              }}
-              onMouseEnter={() => {
-                if (
-                  typeof window !== 'undefined' &&
-                  window.matchMedia('(hover: hover) and (pointer: fine)').matches
-                ) {
-                  playPencilStroke(true);
-                }
               }}
               aria-label={`Ver ${label.toLowerCase()} ${idx + 1}`}
             >

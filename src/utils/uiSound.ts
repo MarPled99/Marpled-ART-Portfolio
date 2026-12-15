@@ -49,59 +49,78 @@ export function playBubblePop(pitch: 'normal' | 'soft' = 'normal'): void {
   }
 }
 
-let lastPencilAt = 0;
+let hoverPadNodes: {
+  oscs: OscillatorNode[];
+  masterGain: GainNode;
+  ctx: AudioContext;
+} | null = null;
 
 /**
- * Efecto sonoro orgánico y sutil de lápiz / grafito dibujando sobre papel (~240ms)
- * sintetizado con ruido filtrado (Web Audio API). Incluye cooldown para evitar saturación.
+ * Inicia un sonido ambiental suave, cálido y relajante (acorde armónico cristalino)
+ * que se mantiene suavemente mientras el cursor permanece sobre una imagen de la galería.
  */
-export function playPencilStroke(soft: boolean = false): void {
+export function startGalleryHoverAmbience(): void {
   try {
-    const nowMs = performance.now();
-    if (nowMs - lastPencilAt < (soft ? 420 : 280)) return;
-    lastPencilAt = nowMs;
-
+    if (hoverPadNodes) return;
     const ctx = getAudioContext();
     if (!ctx) return;
 
-    const duration = soft ? 0.16 : 0.24;
-    const sampleRate = ctx.sampleRate;
-    const frameCount = Math.floor(sampleRate * duration);
-    const buffer = ctx.createBuffer(1, frameCount, sampleRate);
-    const data = buffer.getChannelData(0);
+    const now = ctx.currentTime;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(680, now);
 
-    // Ruido granular con micro-modulación que simula la textura del papel de algodón
-    let prev = 0;
-    for (let i = 0; i < frameCount; i++) {
-      const white = Math.random() * 2 - 1;
-      const grain = 0.65 + 0.35 * Math.sin((i / sampleRate) * 2 * Math.PI * 34);
-      prev = prev * 0.45 + white * 0.55;
-      data[i] = prev * grain;
-    }
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.linearRampToValueAtTime(0.028, now + 0.45);
 
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    filter.connect(masterGain);
+    masterGain.connect(ctx.destination);
 
-    const bandpass = ctx.createBiquadFilter();
-    bandpass.type = 'bandpass';
-    bandpass.frequency.setValueAtTime(soft ? 2100 : 1850, ctx.currentTime);
-    bandpass.frequency.linearRampToValueAtTime(soft ? 2650 : 2950, ctx.currentTime + duration);
-    bandpass.Q.value = 1.5;
+    // Acorde cálido y relajante (La3 + Mi4 + Si4) con ondas senoidales puras
+    const freqs = [220, 329.63, 493.88];
+    const weights = [0.55, 0.35, 0.22];
 
-    const gain = ctx.createGain();
-    const peak = soft ? 0.032 : 0.055;
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(peak, ctx.currentTime + 0.03);
-    gain.gain.exponentialRampToValueAtTime(peak * 0.55, ctx.currentTime + duration * 0.65);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+    const oscs = freqs.map((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const oscGain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      oscGain.gain.setValueAtTime(weights[idx], now);
+      osc.connect(oscGain);
+      oscGain.connect(filter);
+      osc.start(now);
+      return osc;
+    });
 
-    noise.connect(bandpass);
-    bandpass.connect(gain);
-    gain.connect(ctx.destination);
-
-    noise.start(ctx.currentTime);
-    noise.stop(ctx.currentTime + duration + 0.01);
+    hoverPadNodes = { oscs, masterGain, ctx };
   } catch {
-    // Ignorar silenciosamente si el navegador aún no desbloquea audio
+    // Ignorar silenciosamente si el navegador bloquea audio sin gesto previo
+  }
+}
+
+/**
+ * Desvanece y detiene suavemente el sonido relajante al retirar el cursor de la imagen.
+ */
+export function stopGalleryHoverAmbience(): void {
+  try {
+    if (!hoverPadNodes) return;
+    const { oscs, masterGain, ctx } = hoverPadNodes;
+    hoverPadNodes = null;
+
+    const now = ctx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+
+    oscs.forEach((osc) => {
+      try {
+        osc.stop(now + 0.38);
+      } catch {
+        // ya detenido
+      }
+    });
+  } catch {
+    hoverPadNodes = null;
   }
 }
