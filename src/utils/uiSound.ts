@@ -49,78 +49,119 @@ export function playBubblePop(pitch: 'normal' | 'soft' = 'normal'): void {
   }
 }
 
-let hoverPadNodes: {
-  oscs: OscillatorNode[];
-  masterGain: GainNode;
+let pencilLoopState: {
   ctx: AudioContext;
+  masterGain: GainNode;
+  noiseBuffer: AudioBuffer;
+  timerId: number | null;
+  stopped: boolean;
 } | null = null;
 
+function createPaperNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const length = sampleRate * 2;
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  // Ruido rosa suave (filtro Paul Kellet) sin ninguna frecuencia periódica -> textura pura de papel
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99765 * b0 + white * 0.099046;
+    b1 = 0.963 * b1 + white * 0.2965164;
+    b2 = 0.57 * b2 + white * 1.0526913;
+    data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+  }
+  return buffer;
+}
+
 /**
- * Inicia un sonido ambiental suave, cálido y relajante (acorde armónico cristalino)
- * que se mantiene suavemente mientras el cursor permanece sobre una imagen de la galería.
+ * Inicia trazos suaves y relajantes de lápiz sobre papel (estilo ASMR orgánico, sin zumbido)
+ * mientras el cursor permanece sobre una imagen de la galería.
  */
 export function startGalleryHoverAmbience(): void {
   try {
-    if (hoverPadNodes) return;
+    if (pencilLoopState && !pencilLoopState.stopped) return;
     const ctx = getAudioContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(680, now);
-
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, now);
-    masterGain.gain.linearRampToValueAtTime(0.028, now + 0.45);
-
-    filter.connect(masterGain);
+    masterGain.gain.linearRampToValueAtTime(1, now + 0.25);
     masterGain.connect(ctx.destination);
 
-    // Acorde cálido y relajante (La3 + Mi4 + Si4) con ondas senoidales puras
-    const freqs = [220, 329.63, 493.88];
-    const weights = [0.55, 0.35, 0.22];
+    const state = {
+      ctx,
+      masterGain,
+      noiseBuffer: createPaperNoiseBuffer(ctx),
+      timerId: null as number | null,
+      stopped: false,
+    };
+    pencilLoopState = state;
 
-    const oscs = freqs.map((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const oscGain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      oscGain.gain.setValueAtTime(weights[idx], now);
-      osc.connect(oscGain);
-      oscGain.connect(filter);
-      osc.start(now);
-      return osc;
-    });
+    const triggerSoftStroke = () => {
+      if (state.stopped) return;
+      const t = ctx.currentTime;
+      const strokeDur = 0.24 + Math.random() * 0.18; // 240–420ms por trazo lento
 
-    hoverPadNodes = { oscs, masterGain, ctx };
+      const src = ctx.createBufferSource();
+      src.buffer = state.noiseBuffer;
+      const offset = Math.random() * 1.2;
+
+      // Filtro suave que emula fricción sedosa de grafito sobre papel algodón (sin efecto motor)
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2400 + Math.random() * 600, t);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3800 + Math.random() * 900, t);
+      bp.Q.value = 0.75;
+
+      const strokeGain = ctx.createGain();
+      const peak = 0.045 + Math.random() * 0.015;
+      strokeGain.gain.setValueAtTime(0.0001, t);
+      strokeGain.gain.linearRampToValueAtTime(peak, t + strokeDur * 0.32);
+      strokeGain.gain.exponentialRampToValueAtTime(0.0001, t + strokeDur);
+
+      src.connect(hp);
+      hp.connect(bp);
+      bp.connect(strokeGain);
+      strokeGain.connect(masterGain);
+
+      src.start(t, offset, strokeDur + 0.03);
+
+      const nextDelayMs = 420 + Math.random() * 260;
+      state.timerId = window.setTimeout(triggerSoftStroke, nextDelayMs);
+    };
+
+    triggerSoftStroke();
   } catch {
     // Ignorar silenciosamente si el navegador bloquea audio sin gesto previo
   }
 }
 
 /**
- * Desvanece y detiene suavemente el sonido relajante al retirar el cursor de la imagen.
+ * Desvanece suavemente los trazos de lápiz al retirar el cursor de la imagen.
  */
 export function stopGalleryHoverAmbience(): void {
   try {
-    if (!hoverPadNodes) return;
-    const { oscs, masterGain, ctx } = hoverPadNodes;
-    hoverPadNodes = null;
+    if (!pencilLoopState) return;
+    const state = pencilLoopState;
+    state.stopped = true;
+    if (state.timerId !== null) {
+      window.clearTimeout(state.timerId);
+      state.timerId = null;
+    }
+    pencilLoopState = null;
 
-    const now = ctx.currentTime;
-    masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
-    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-
-    oscs.forEach((osc) => {
-      try {
-        osc.stop(now + 0.38);
-      } catch {
-        // ya detenido
-      }
-    });
+    const now = state.ctx.currentTime;
+    state.masterGain.gain.cancelScheduledValues(now);
+    state.masterGain.gain.setValueAtTime(Math.max(0.0001, state.masterGain.gain.value), now);
+    state.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
   } catch {
-    hoverPadNodes = null;
+    pencilLoopState = null;
   }
 }
