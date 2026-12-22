@@ -4,6 +4,7 @@ import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { Footer } from './components/Footer';
 import { IntroFirma } from './components/IntroFirma';
 import { Navbar } from './components/Navbar';
+import { PromoPopup } from './components/PromoPopup';
 import { SiteDataProvider } from './context/SiteDataContext';
 import { AdminPage } from './pages/AdminPage';
 import { BiografiaPage } from './pages/BiografiaPage';
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
     <SiteDataProvider>
       <BrowserRouter>
         <IntroFirma />
+        <PromoPopup />
         <ScrollToTop />
         <AnalyticsTracker />
         <Navbar />

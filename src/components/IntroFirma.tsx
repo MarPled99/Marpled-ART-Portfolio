@@ -48,6 +48,7 @@ export const IntroFirma: React.FC = () => {
     hideTimerRef.current = window.setTimeout(() => {
       setVisible(false);
       setExiting(false);
+      window.dispatchEvent(new CustomEvent('marpled:intro-finished'));
     }, 980);
   }, [cleanup]);
 

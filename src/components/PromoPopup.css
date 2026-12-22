@@ -1,0 +1,83 @@
+.promo-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(0, 0, 0, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  animation: promoFadeIn 0.22s ease;
+}
+
+.promo-popup-card {
+  position: relative;
+  width: min(86vw, 390px);
+  max-height: 78vh;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0a0c0c;
+  border: 1px solid rgba(245, 242, 235, 0.22);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.86);
+  animation: promoScaleIn 0.26s var(--ease-out);
+}
+
+.promo-popup-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 10, 0.82);
+  border: 1px solid rgba(245, 242, 235, 0.45);
+  color: #f5f2eb;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  transition: transform 0.18s var(--ease-out), background 0.18s ease, border-color 0.18s ease;
+}
+
+.promo-popup-close:hover {
+  background: rgba(245, 242, 235, 0.18);
+  border-color: #ffffff;
+  transform: scale(1.08);
+}
+
+.promo-popup-img {
+  width: 100%;
+  height: auto;
+  max-height: 78vh;
+  object-fit: contain;
+  display: block;
+}
+
+@keyframes promoFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes promoScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .promo-popup-card {
+    width: min(88vw, 340px);
+    max-height: 74vh;
+    border-radius: 16px;
+  }
+}
