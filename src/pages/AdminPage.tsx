@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AnalyticsDashboard } from '../components/admin/AnalyticsDashboard';
 import { ImageSourceField } from '../components/admin/ImageSourceField';
+import { ServiciosAdminPanel } from '../components/admin/ServiciosAdminPanel';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl, formatUsd, isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
@@ -36,6 +37,7 @@ const DEFAULT_PRINT_MEDIDAS: PrintMedidaOption[] = [
 type AdminTab =
   | 'obras'
   | 'pedidos'
+  | 'servicios'
   | 'talleres'
   | 'inscripciones'
   | 'proyectos'
@@ -94,6 +96,7 @@ export const AdminPage: React.FC = () => {
   const {
     obras,
     proyectos,
+    servicios,
     talleres,
     config,
     pedidosDemo,
@@ -101,6 +104,7 @@ export const AdminPage: React.FC = () => {
     refreshAll,
     setObrasLocal,
     setProyectosLocal,
+    setServiciosLocal,
     setTalleresLocal,
     setConfigLocal,
     setPedidosDemo,
@@ -667,6 +671,7 @@ export const AdminPage: React.FC = () => {
           {(
             [
               ['obras', `Obras (${obras.length})`],
+              ['servicios', `Servicios (${servicios.length})`],
               ['pedidos', `Pedidos (${pedidos.length})`],
               ['talleres', `Talleres (${talleres.length})`],
               ['inscripciones', `Inscripciones (${inscripciones.length})`],
@@ -1970,6 +1975,16 @@ export const AdminPage: React.FC = () => {
             loading={loadingAnalitica}
             errorMsg={analiticaError}
             onRefresh={() => void loadAdminRecords()}
+          />
+        )}
+
+        {/* TAB 8: SERVICIOS (GALERÍAS DE MURALES, RETRATOS, TATUAJES Y VHS) */}
+        {activeTab === 'servicios' && (
+          <ServiciosAdminPanel
+            servicios={servicios}
+            onRefresh={refreshAll}
+            onUpdateLocal={setServiciosLocal}
+            notify={notify}
           />
         )}
       </div>

@@ -154,6 +154,25 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
 
   const visibleStep = isMobile ? mobileStep : 4;
 
+  const maxPersonas = useMemo(() => {
+    if (sizeId === '13x18') return 2;
+    if (sizeId === '20x25' || sizeId === '20x30') return 4;
+    if (sizeId === '30x40' || sizeId === '40x50') return 5;
+    if (sizeId === '50x70') return 6;
+    // Otras medidas (custom): escalar límite según el área en cm²
+    const area = Math.max(10, customAncho || 10) * Math.max(10, customAlto || 10);
+    if (area <= 320) return 2;
+    if (area <= 750) return 4;
+    if (area < 3000) return 5;
+    return 6;
+  }, [sizeId, customAncho, customAlto]);
+
+  useEffect(() => {
+    if (personas > maxPersonas) {
+      setPersonas(maxPersonas);
+    }
+  }, [maxPersonas, personas]);
+
   const handleSelectDisciplina = (next: DisciplinaRetrato) => {
     playBubblePop();
     setDisciplina(next);
@@ -407,21 +426,34 @@ export const CotizadorRetratos: React.FC<CotizadorRetratosProps> = ({ whatsappNu
               <span className="cotizador-step-title">3. Personas, fondo y enmarcado</span>
               <div className="cotizador-two-col">
                 <div>
-                  <span className="cotizador-field-label">Número de personas / rostros</span>
+                  <span className="cotizador-field-label">
+                    Número de personas / rostros (máx. {maxPersonas} en este formato)
+                  </span>
                   <div className="cotizador-personas-row">
-                    {[1, 2, 3, 4, 5, 6].map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        className={`filter-pill ${personas === num ? 'active' : ''}`}
-                        onClick={() => {
-                          playBubblePop();
-                          setPersonas(num);
-                        }}
-                      >
-                        {num}
-                      </button>
-                    ))}
+                    {[1, 2, 3, 4, 5, 6].map((num) => {
+                      const disabled = num > maxPersonas;
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          disabled={disabled}
+                          className={`filter-pill ${personas === num ? 'active' : ''}`}
+                          style={disabled ? { opacity: 0.28, cursor: 'not-allowed' } : undefined}
+                          title={
+                            disabled
+                              ? `En este formato el máximo permitido es ${maxPersonas} personas`
+                              : undefined
+                          }
+                          onClick={() => {
+                            if (disabled) return;
+                            playBubblePop();
+                            setPersonas(num);
+                          }}
+                        >
+                          {num}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
