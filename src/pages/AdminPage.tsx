@@ -423,14 +423,42 @@ export const AdminPage: React.FC = () => {
   // --- CRUD TALLERES ---
   const handleSaveTaller = async (e: React.FormEvent) => {
     e.preventDefault();
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const isUuid = editingTallerId !== null && uuidRegex.test(editingTallerId);
+
     if (supabase) {
-      const { error } = editingTallerId
-        ? await supabase
-            .from('talleres_mediagua')
-            .update(tallerForm)
-            .eq('id', editingTallerId)
-        : await supabase.from('talleres_mediagua').insert(tallerForm);
-      if (error) return notify(`Error: ${error.message}`);
+      if (editingTallerId && isUuid) {
+        const { error } = await supabase
+          .from('talleres_mediagua')
+          .update(tallerForm)
+          .eq('id', editingTallerId);
+        if (error) return notify(`Error: ${error.message}`, true);
+      } else if (editingTallerId && !isUuid) {
+        // El taller venía del respaldo inicial local (ej. "taller-vacacional").
+        // Si la tabla en Supabase aún está vacía, migramos todos los talleres con este cambio ya aplicado
+        // para que no se pierdan los demás talleres al pasar a modo base de datos real.
+        const { count } = await supabase
+          .from('talleres_mediagua')
+          .select('id', { count: 'exact', head: true });
+        if (!count || count === 0) {
+          const rowsToSeed = talleres.map((t) => {
+            if (t.id === editingTallerId) {
+              return { ...tallerForm };
+            }
+            const { id: _oldId, ...rest } = t;
+            return rest;
+          });
+          const { error } = await supabase.from('talleres_mediagua').insert(rowsToSeed);
+          if (error) return notify(`Error: ${error.message}`, true);
+        } else {
+          const { error } = await supabase.from('talleres_mediagua').insert(tallerForm);
+          if (error) return notify(`Error: ${error.message}`, true);
+        }
+      } else {
+        const { error } = await supabase.from('talleres_mediagua').insert(tallerForm);
+        if (error) return notify(`Error: ${error.message}`, true);
+      }
       await refreshAll();
     } else {
       if (editingTallerId) {
@@ -451,6 +479,9 @@ export const AdminPage: React.FC = () => {
   // --- CRUD PROYECTOS ---
   const handleSaveProyecto = async (e: React.FormEvent) => {
     e.preventDefault();
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const isUuid = editingProyectoId !== null && uuidRegex.test(editingProyectoId);
     const imgs = proyectoImgsText
       .split('\n')
       .map((s) => s.trim())
@@ -476,10 +507,34 @@ export const AdminPage: React.FC = () => {
     };
 
     if (supabase) {
-      const { error } = editingProyectoId
-        ? await supabase.from('proyectos').update(payload).eq('id', editingProyectoId)
-        : await supabase.from('proyectos').insert(payload);
-      if (error) return notify(`Error: ${error.message}`);
+      if (editingProyectoId && isUuid) {
+        const { error } = await supabase
+          .from('proyectos')
+          .update(payload)
+          .eq('id', editingProyectoId);
+        if (error) return notify(`Error: ${error.message}`, true);
+      } else if (editingProyectoId && !isUuid) {
+        const { count } = await supabase
+          .from('proyectos')
+          .select('id', { count: 'exact', head: true });
+        if (!count || count === 0) {
+          const rowsToSeed = proyectos.map((p) => {
+            if (p.id === editingProyectoId) {
+              return { ...payload };
+            }
+            const { id: _oldId, ...rest } = p;
+            return rest;
+          });
+          const { error } = await supabase.from('proyectos').insert(rowsToSeed);
+          if (error) return notify(`Error: ${error.message}`, true);
+        } else {
+          const { error } = await supabase.from('proyectos').insert(payload);
+          if (error) return notify(`Error: ${error.message}`, true);
+        }
+      } else {
+        const { error } = await supabase.from('proyectos').insert(payload);
+        if (error) return notify(`Error: ${error.message}`, true);
+      }
       await refreshAll();
     } else {
       if (editingProyectoId) {
@@ -1697,13 +1752,24 @@ export const AdminPage: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="form-group">
-                <label className="form-label">Subtítulo</label>
-                <input
-                  className="form-input"
-                  value={proyectoForm.subtitulo}
-                  onChange={(e) => setProyectoForm({ ...proyectoForm, subtitulo: e.target.value })}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label className="form-label">Subtítulo</label>
+                  <input
+                    className="form-input"
+                    value={proyectoForm.subtitulo}
+                    onChange={(e) => setProyectoForm({ ...proyectoForm, subtitulo: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Año del proyecto</label>
+                  <input
+                    className="form-input"
+                    value={proyectoForm.anio}
+                    onChange={(e) => setProyectoForm({ ...proyectoForm, anio: e.target.value })}
+                    placeholder="Ej. 2024 o 2022–2024"
+                  />
+                </div>
               </div>
               <div className="form-group">
                 <label className="form-label">Descripción curatorial</label>
