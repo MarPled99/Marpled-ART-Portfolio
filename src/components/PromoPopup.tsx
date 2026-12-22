@@ -5,7 +5,7 @@ import { playBubblePop } from '../utils/uiSound';
 import './PromoPopup.css';
 
 const POPUP_DISMISSED_KEY = 'marpled_promo_popup_dismissed_v1';
-const INTRO_SEEN_KEY = 'marpled_intro_seen_v1';
+const INTRO_SEEN_KEY = 'marpled_intro_seen';
 
 /**
  * Pop-up publicitario compacto que aparece justo después de concluir la intro del logo.
