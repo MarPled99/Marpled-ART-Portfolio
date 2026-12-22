@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   Globe,
+  MapPin,
   Monitor,
   MousePointerClick,
   RefreshCw,
@@ -101,14 +102,19 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       12
     );
 
-    // Origen contado por sesión única para no inflar con cada clic
+    // Origen y ubicación contados por sesión única para no inflar con cada clic
     const sessionRef = new Map<string, string>();
+    const sessionLoc = new Map<string, string>();
     filtered.forEach((e) => {
       if (!sessionRef.has(e.session_id)) {
         sessionRef.set(e.session_id, e.referrer || 'Directo');
       }
+      if (!sessionLoc.has(e.session_id) && e.ubicacion && e.ubicacion.trim()) {
+        sessionLoc.set(e.session_id, e.ubicacion.trim());
+      }
     });
     const topReferrers = buildRankedList(Array.from(sessionRef.values()), 8);
+    const topLocations = buildRankedList(Array.from(sessionLoc.values()), 10);
 
     return {
       totalPageviews: pageviews.length,
@@ -119,6 +125,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       topPages,
       topClicks,
       topReferrers,
+      topLocations,
     };
   }, [filtered]);
 
@@ -383,6 +390,45 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           )}
         </div>
+
+        {/* Ubicación geográfica (Ciudad / Región / País) */}
+        <div
+          style={{
+            padding: '1.35rem',
+            borderRadius: 'var(--radius-md)',
+            background: 'rgba(12, 18, 18, 0.86)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem', fontWeight: 500, marginBottom: '1rem' }}>
+            <MapPin size={17} color="#2ea399" /> Ubicación geográfica (Ciudad / País)
+          </h3>
+          {stats.topLocations.length === 0 ? (
+            <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+              Sin ubicaciones registradas todavía en este período.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {stats.topLocations.map((item) => {
+                const pct = Math.max(
+                  6,
+                  Math.round((item.count / (stats.topLocations[0]?.count || 1)) * 100)
+                );
+                return (
+                  <div key={item.label}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.83rem', marginBottom: '0.25rem', gap: '0.5rem' }}>
+                      <span style={{ color: 'var(--ink-primary)' }}>{item.label}</span>
+                      <strong style={{ color: '#9be8e0' }}>{item.count} sesiones</strong>
+                    </div>
+                    <div style={{ height: 6, borderRadius: 99, background: 'rgba(245,242,235,0.08)', overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, height: '100%', background: '#f59e0b', borderRadius: 99 }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Flujo de actividad reciente */}
@@ -437,7 +483,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', color: 'var(--ink-muted)', fontSize: '0.76rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', color: 'var(--ink-muted)', fontSize: '0.76rem', flexWrap: 'wrap' }}>
+                  {ev.ubicacion && ev.ubicacion !== 'Desconocida' && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem', color: '#f4cf80' }}>
+                      <MapPin size={12} /> {ev.ubicacion}
+                    </span>
+                  )}
                   <span>{ev.referrer || 'Directo'}</span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                     {ev.dispositivo === 'mobile' ? <Smartphone size={13} /> : <Monitor size={13} />}

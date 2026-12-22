@@ -134,6 +134,7 @@ export interface EventoAnalitica {
   elemento: string;
   dispositivo: 'mobile' | 'desktop';
   referrer: string;
+  ubicacion?: string;
   created_at: string;
 }
 

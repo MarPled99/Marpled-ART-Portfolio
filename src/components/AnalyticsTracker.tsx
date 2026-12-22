@@ -4,7 +4,67 @@ import { supabase } from '../lib/supabase';
 
 const SESSION_KEY = 'marpled_analytics_sid';
 const REFERRER_KEY = 'marpled_analytics_ref';
+const LOCATION_KEY = 'marpled_analytics_loc';
 const OWNER_FLAG_KEY = 'marpled_is_owner_device';
+
+let cachedLocationPromise: Promise<string> | null = null;
+
+function resolveLocation(): Promise<string> {
+  try {
+    const saved = window.sessionStorage.getItem(LOCATION_KEY);
+    if (saved) return Promise.resolve(saved);
+  } catch {
+    // ignore
+  }
+  if (cachedLocationPromise) return cachedLocationPromise;
+
+  cachedLocationPromise = (async () => {
+    try {
+      // 1. Intentar endpoint nativo de Vercel (/api/geo) — instantáneo y sin límite de cuota
+      const res = await fetch('/api/geo');
+      if (res.ok) {
+        const data = (await res.json()) as { ubicacion?: string };
+        if (data.ubicacion) {
+          try {
+            window.sessionStorage.setItem(LOCATION_KEY, data.ubicacion);
+          } catch {
+            // ignore
+          }
+          return data.ubicacion;
+        }
+      }
+    } catch {
+      // continuar con respaldo
+    }
+
+    try {
+      // 2. Respaldo ligero para pruebas locales o entornos sin cabeceras Vercel
+      const res2 = await fetch('https://ipwho.is/?fields=city,region,country_code');
+      if (res2.ok) {
+        const d2 = (await res2.json()) as {
+          city?: string;
+          region?: string;
+          country_code?: string;
+        };
+        const label = [d2.city, d2.region, d2.country_code].filter(Boolean).join(', ');
+        if (label) {
+          try {
+            window.sessionStorage.setItem(LOCATION_KEY, label);
+          } catch {
+            // ignore
+          }
+          return label;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    return 'Desconocida';
+  })();
+
+  return cachedLocationPromise;
+}
 
 function isOwnerDevice(): boolean {
   try {
@@ -102,6 +162,7 @@ async function recordEvent(payload: {
 }): Promise<void> {
   if (!supabase) return;
   try {
+    const ubicacion = await resolveLocation();
     await supabase.from('eventos_analitica').insert({
       session_id: getSessionId(),
       tipo: payload.tipo,
@@ -109,6 +170,7 @@ async function recordEvent(payload: {
       elemento: payload.elemento || '',
       dispositivo: getDeviceType(),
       referrer: detectReferrer(),
+      ubicacion,
     });
   } catch {
     // Nunca interrumpir la experiencia del visitante si falla la red
