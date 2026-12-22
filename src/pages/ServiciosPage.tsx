@@ -43,13 +43,21 @@ export const ServiciosPage: React.FC = () => {
   }, [loadServicios]);
 
   useEffect(() => {
-    if (location.hash) {
-      const el = document.querySelector(location.hash);
+    if (loadingServicios || !location.hash) return;
+    const targetId = location.hash.replace(/^#/, '');
+    const scrollToTarget = () => {
+      const el = document.getElementById(targetId);
       if (el) {
-        setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }
-  }, [location.hash]);
+    };
+    const t1 = window.setTimeout(scrollToTarget, 90);
+    const t2 = window.setTimeout(scrollToTarget, 420);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [location.hash, loadingServicios, servicios.length]);
 
   return (
     <main className="page-shell">
