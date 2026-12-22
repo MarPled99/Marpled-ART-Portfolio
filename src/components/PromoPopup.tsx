@@ -24,6 +24,10 @@ export const PromoPopup: React.FC = () => {
       // continuar si sessionStorage no está disponible
     }
 
+    // Precargar la imagen mientras se reproduce la intro para que abra al instante
+    const preloader = new Image();
+    preloader.src = '/assets/popup/popup-publicitario.jpeg';
+
     let timerId: number | null = null;
 
     const showPopup = () => {
@@ -104,6 +108,8 @@ export const PromoPopup: React.FC = () => {
           src="/assets/popup/popup-publicitario.jpeg"
           alt="Promoción MarPled — Retratos Navideños"
           className="promo-popup-img"
+          loading="eager"
+          decoding="async"
         />
       </div>
     </div>
