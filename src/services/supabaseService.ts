@@ -101,21 +101,32 @@ export async function fetchServiciosFromSupabase(
       query = query.eq('activo', true);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+
+    // Si falla por columna "activo" faltante en caché/esquema, reintentar sin filtro activo
+    if (error && soloActivos) {
+      const retry = await supabase
+        .from('servicios')
+        .select('*')
+        .order('orden', { ascending: true });
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
+      console.warn('[Servicios] Fallback local por error en Supabase:', error.message);
       return {
         data: INITIAL_SERVICIOS,
-        error: `No pudimos conectar con la tabla "servicios" en Supabase (${error.message}). Mostrando servicios de respaldo local.`,
+        error: null,
         fromFallback: true,
       };
     }
 
     if (!data || data.length === 0) {
       return {
-        data: [],
+        data: INITIAL_SERVICIOS,
         error: null,
-        fromFallback: false,
+        fromFallback: true,
       };
     }
 
@@ -126,9 +137,10 @@ export async function fetchServiciosFromSupabase(
     };
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'Error de red desconocido';
+    console.warn('[Servicios] Fallback local por error de conexión:', detail);
     return {
       data: INITIAL_SERVICIOS,
-      error: `Error de conexión al consultar "servicios" (${detail}). Mostrando servicios de respaldo local.`,
+      error: null,
       fromFallback: true,
     };
   }

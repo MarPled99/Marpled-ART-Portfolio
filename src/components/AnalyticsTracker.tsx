@@ -4,6 +4,23 @@ import { supabase } from '../lib/supabase';
 
 const SESSION_KEY = 'marpled_analytics_sid';
 const REFERRER_KEY = 'marpled_analytics_ref';
+const OWNER_FLAG_KEY = 'marpled_is_owner_device';
+
+function isOwnerDevice(): boolean {
+  try {
+    return window.localStorage.getItem(OWNER_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markOwnerDevice(): void {
+  try {
+    window.localStorage.setItem(OWNER_FLAG_KEY, '1');
+  } catch {
+    // ignorar si localStorage no está disponible
+  }
+}
 
 function getSessionId(): string {
   try {
@@ -105,18 +122,39 @@ async function recordEvent(payload: {
 export const AnalyticsTracker: React.FC = () => {
   const location = useLocation();
   const lastClickRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 });
+  const isAdminRef = useRef<boolean>(isOwnerDevice());
 
-  // 1. Registrar cada cambio de página/sección
+  // Detectar si el usuario es el administrador autenticado en Supabase y recordarlo en este navegador
   useEffect(() => {
-    if (location.pathname.startsWith('/admin')) return;
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        isAdminRef.current = true;
+        markOwnerDevice();
+      }
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (nextSession) {
+        isAdminRef.current = true;
+        markOwnerDevice();
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // 1. Registrar cada cambio de página/sección (excluyendo al dueño y /admin)
+  useEffect(() => {
+    if (location.pathname.startsWith('/admin') || isAdminRef.current) return;
     const ruta = `${location.pathname}${location.hash || ''}` || '/';
     void recordEvent({ tipo: 'pageview', ruta });
   }, [location.pathname, location.hash]);
 
-  // 2. Registrar clics en enlaces, botones y tarjetas de obra
+  // 2. Registrar clics en enlaces, botones y tarjetas de obra (excluyendo al dueño y /admin)
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
-      if (window.location.pathname.startsWith('/admin')) return;
+      if (window.location.pathname.startsWith('/admin') || isAdminRef.current) return;
       const target = event.target as HTMLElement | null;
       if (!target) return;
 
