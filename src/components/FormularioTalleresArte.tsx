@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 import './FormularioRefuerzoEscolar.css';
 
 const GRUPOS_MENORES = ['4-6 años', '7-10 años', '11-13 años', '14-17 años'];
@@ -85,11 +86,11 @@ export const FormularioTalleresArte: React.FC = () => {
   const [fechaNac, setFechaNac] = useState('');
   const [edad, setEdad] = useState('');
   const [cedula, setCedula] = useState('');
-  const [genero, setGenero] = useState('Prefiero no decirlo');
+  const [genero, setGenero] = useState('');
   const [otroGenero, setOtroGenero] = useState('');
   const [correo, setCorreo] = useState('');
   const [sector, setSector] = useState('');
-  const [grupoEdad, setGrupoEdad] = useState('18-21 años');
+  const [grupoEdad, setGrupoEdad] = useState('');
   const [telefonoDirecto, setTelefonoDirecto] = useState('');
 
   // Representante (solo si es 4-6, 7-10, 11-13 o 14-17)
@@ -137,6 +138,7 @@ export const FormularioTalleresArte: React.FC = () => {
 
   const esMenor = GRUPOS_MENORES.includes(grupoEdad);
   const tieneExperiencia = cursosAntes !== 'Nunca';
+  const datosBaseListos = Boolean(nombreEstudiante.trim() && (edad.trim() || fechaNac));
 
   const toggleLimited = (
     list: string[],
@@ -157,9 +159,11 @@ export const FormularioTalleresArte: React.FC = () => {
       !fechaNac ||
       !edad.trim() ||
       !cedula.trim() ||
-      !sector.trim()
+      !sector.trim() ||
+      !genero ||
+      !grupoEdad
     ) {
-      setErrorMsg('Completa todos los datos personales obligatorios del participante.');
+      setErrorMsg('Completa los datos personales, género y grupo de edad del participante.');
       return false;
     }
     if (esMenor && (!nombreRep.trim() || !parentesco.trim() || !telefonoRep.trim())) {
@@ -443,104 +447,120 @@ Quedo atento para confirmar el cupo y enviar el comprobante de transferencia ban
             </div>
           </div>
 
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-              Género *
-            </label>
-            <div className="radio-chip-grid">
-              {['Masculino', 'Femenino', 'Prefiero no decirlo', 'Otro'].map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className={`radio-chip ${genero === g ? 'active' : ''}`}
-                  onClick={() => setGenero(g)}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-            {genero === 'Otro' && (
-              <input
-                className="form-input"
-                style={{ marginTop: '0.55rem' }}
-                placeholder="Especifique..."
-                value={otroGenero}
-                onChange={(e) => setOtroGenero(e.target.value)}
-              />
-            )}
-          </div>
-
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-              ¿En qué grupo de edad deseas inscribirte? *
-            </label>
-            <div className="radio-chip-grid">
-              {TODOS_GRUPOS.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className={`radio-chip ${grupoEdad === g ? 'active' : ''}`}
-                  onClick={() => setGrupoEdad(g)}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Ramificación condicional: menores -> Datos del Representante; mayores -> Teléfono directo */}
-          {esMenor ? (
-            <div
-              style={{
-                padding: '1.15rem',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(15, 61, 62, 0.22)',
-                border: '1px solid var(--border-petrol)',
-              }}
-            >
-              <span className="eyebrow" style={{ marginBottom: '0.85rem' }}>
-                Datos Personales del Representante (Requerido para {grupoEdad})
-              </span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Nombre del Representante *</label>
+          {datosBaseListos && (
+            <div className="wizard-progressive-block" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <div>
+                <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                  Género *
+                </label>
+                <div className="radio-chip-grid">
+                  {['Masculino', 'Femenino', 'Prefiero no decirlo', 'Otro'].map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={`radio-chip ${genero === g ? 'active' : ''}`}
+                      onClick={() => {
+                        playBubblePop('soft');
+                        setGenero(g);
+                      }}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+                {genero === 'Otro' && (
                   <input
                     className="form-input"
-                    required
-                    value={nombreRep}
-                    onChange={(e) => setNombreRep(e.target.value)}
+                    style={{ marginTop: '0.55rem' }}
+                    placeholder="Especifique..."
+                    value={otroGenero}
+                    onChange={(e) => setOtroGenero(e.target.value)}
                   />
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Parentesco *</label>
-                  <input
-                    className="form-input"
-                    required
-                    value={parentesco}
-                    onChange={(e) => setParentesco(e.target.value)}
-                  />
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Teléfono del Representante *</label>
-                  <input
-                    className="form-input"
-                    required
-                    value={telefonoRep}
-                    onChange={(e) => setTelefonoRep(e.target.value)}
-                  />
-                </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <div className="form-group" style={{ maxWidth: 340 }}>
-              <label className="form-label">Teléfono / WhatsApp de contacto *</label>
-              <input
-                className="form-input"
-                required
-                value={telefonoDirecto}
-                onChange={(e) => setTelefonoDirecto(e.target.value)}
-                placeholder="Ej. 098 456 2950"
-              />
+
+              {genero && (
+                <div className="wizard-progressive-block">
+                  <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                    ¿En qué grupo de edad deseas inscribirte? *
+                  </label>
+                  <div className="radio-chip-grid">
+                    {TODOS_GRUPOS.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        className={`radio-chip ${grupoEdad === g ? 'active' : ''}`}
+                        onClick={() => {
+                          playBubblePop('soft');
+                          setGrupoEdad(g);
+                        }}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Ramificación condicional: menores -> Datos del Representante; mayores -> Teléfono directo */}
+              {grupoEdad && (
+                <div className="wizard-progressive-block">
+                  {esMenor ? (
+                    <div
+                      style={{
+                        padding: '1.15rem',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'rgba(15, 61, 62, 0.22)',
+                        border: '1px solid var(--border-petrol)',
+                      }}
+                    >
+                      <span className="eyebrow" style={{ marginBottom: '0.85rem' }}>
+                        Datos Personales del Representante (Requerido para {grupoEdad})
+                      </span>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">Nombre del Representante *</label>
+                          <input
+                            className="form-input"
+                            required
+                            value={nombreRep}
+                            onChange={(e) => setNombreRep(e.target.value)}
+                          />
+                        </div>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">Parentesco *</label>
+                          <input
+                            className="form-input"
+                            required
+                            value={parentesco}
+                            onChange={(e) => setParentesco(e.target.value)}
+                          />
+                        </div>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">Teléfono del Representante *</label>
+                          <input
+                            className="form-input"
+                            required
+                            value={telefonoRep}
+                            onChange={(e) => setTelefonoRep(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="form-group" style={{ maxWidth: 340 }}>
+                      <label className="form-label">Teléfono / WhatsApp de contacto *</label>
+                      <input
+                        className="form-input"
+                        required
+                        value={telefonoDirecto}
+                        onChange={(e) => setTelefonoDirecto(e.target.value)}
+                        placeholder="Ej. 098 456 2950"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -559,7 +579,10 @@ Quedo atento para confirmar el cupo y enviar el comprobante de transferencia ban
                   key={t}
                   type="button"
                   className={`radio-chip ${queAprender.includes(t) ? 'active' : ''}`}
-                  onClick={() => toggleLimited(queAprender, setQueAprender, t, 3)}
+                  onClick={() => {
+                    playBubblePop('soft');
+                    toggleLimited(queAprender, setQueAprender, t, 3);
+                  }}
                 >
                   {t}
                 </button>
@@ -567,91 +590,106 @@ Quedo atento para confirmar el cupo y enviar el comprobante de transferencia ban
             </div>
           </div>
 
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-              ¿Por qué quieres tomar este curso? (Selecciona todos los que correspondan) *
-            </label>
-            <div className="radio-chip-grid">
-              {MOTIVOS_CURSO.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`radio-chip ${motivos.includes(m) ? 'active' : ''}`}
-                  onClick={() => toggleLimited(motivos, setMotivos, m)}
-                >
-                  {m}
-                </button>
-              ))}
+          {queAprender.length > 0 && (
+            <div className="wizard-progressive-block">
+              <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                ¿Por qué quieres tomar este curso? (Selecciona todos los que correspondan) *
+              </label>
+              <div className="radio-chip-grid">
+                {MOTIVOS_CURSO.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`radio-chip ${motivos.includes(m) ? 'active' : ''}`}
+                    onClick={() => {
+                      playBubblePop('soft');
+                      toggleLimited(motivos, setMotivos, m);
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              {motivos.includes('Otro') && (
+                <input
+                  className="form-input"
+                  style={{ marginTop: '0.55rem' }}
+                  placeholder="Cuéntanos tu motivo..."
+                  value={otroMotivo}
+                  onChange={(e) => setOtroMotivo(e.target.value)}
+                />
+              )}
             </div>
-            {motivos.includes('Otro') && (
-              <input
-                className="form-input"
-                style={{ marginTop: '0.55rem' }}
-                placeholder="Cuéntanos tu motivo..."
-                value={otroMotivo}
-                onChange={(e) => setOtroMotivo(e.target.value)}
-              />
-            )}
-          </div>
+          )}
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">
-              ¿Hay algún tema que definitivamente te gustaría que abordemos durante el curso? *
-            </label>
-            <textarea
-              rows={2}
-              className="form-textarea"
-              value={temaObligatorio}
-              onChange={(e) => setTemaObligatorio(e.target.value)}
-            />
-          </div>
+          {motivos.length > 0 && (
+            <div className="wizard-progressive-block" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">
+                  ¿Hay algún tema que definitivamente te gustaría que abordemos durante el curso? *
+                </label>
+                <textarea
+                  rows={2}
+                  className="form-textarea"
+                  value={temaObligatorio}
+                  onChange={(e) => setTemaObligatorio(e.target.value)}
+                />
+              </div>
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">¿Qué esperas lograr al finalizar el curso? *</label>
-            <textarea
-              rows={2}
-              className="form-textarea"
-              value={queEsperaLograr}
-              onChange={(e) => setQueEsperaLograr(e.target.value)}
-            />
-          </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">¿Qué esperas lograr al finalizar el curso? *</label>
+                <textarea
+                  rows={2}
+                  className="form-textarea"
+                  value={queEsperaLograr}
+                  onChange={(e) => setQueEsperaLograr(e.target.value)}
+                />
+              </div>
 
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-              ¿Qué tan importante es para ti recibir retroalimentación personalizada? (1 = Poco · 5 = Muy importante) *
-            </label>
-            <div style={{ display: 'flex', gap: '0.5rem', maxWidth: 320 }}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`filter-pill ${importanciaFeedback === n ? 'active' : ''}`}
-                  style={{ flex: 1, textAlign: 'center' }}
-                  onClick={() => setImportanciaFeedback(n)}
-                >
-                  {n}
-                </button>
-              ))}
+              <div>
+                <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                  ¿Qué tan importante es para ti recibir retroalimentación personalizada? (1 = Poco · 5 = Muy importante) *
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem', maxWidth: 320 }}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`filter-pill ${importanciaFeedback === n ? 'active' : ''}`}
+                      style={{ flex: 1, textAlign: 'center' }}
+                      onClick={() => {
+                        playBubblePop('soft');
+                        setImportanciaFeedback(n);
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                  ¿Has tomado cursos de arte anteriormente? *
+                </label>
+                <div className="radio-chip-grid">
+                  {EXPERIENCIA_PREVIA.map((exp) => (
+                    <button
+                      key={exp}
+                      type="button"
+                      className={`radio-chip ${cursosAntes === exp ? 'active' : ''}`}
+                      onClick={() => {
+                        playBubblePop('soft');
+                        setCursosAntes(exp);
+                      }}
+                    >
+                      {exp}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-              ¿Has tomado cursos de arte anteriormente? *
-            </label>
-            <div className="radio-chip-grid">
-              {EXPERIENCIA_PREVIA.map((exp) => (
-                <button
-                  key={exp}
-                  type="button"
-                  className={`radio-chip ${cursosAntes === exp ? 'active' : ''}`}
-                  onClick={() => setCursosAntes(exp)}
-                >
-                  {exp}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
 
           {/* Ramificación condicional: Sobre tu Práctica Artística (solo si !== Nunca) */}
           {tieneExperiencia && (

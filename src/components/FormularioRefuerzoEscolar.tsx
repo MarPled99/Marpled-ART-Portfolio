@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 import './FormularioRefuerzoEscolar.css';
 
 type AgeGroupId = '4-6' | '7-9' | '10-12';
@@ -183,16 +184,16 @@ export const FormularioRefuerzoEscolar: React.FC = () => {
   const [nombreNino, setNombreNino] = useState('');
   const [fechaNac, setFechaNac] = useState('');
 
-  // Paso 2: Edad -> Programa -> Tema (ramificado)
-  const [ageGroup, setAgeGroup] = useState<AgeGroupId>('4-6');
-  const [programaId, setProgramaId] = useState<string>('logico-4-6');
-  const [temaElegido, setTemaElegido] = useState<string>('Secuencias');
+  // Paso 2: Edad -> Programa -> Tema (ramificado progresivo)
+  const [ageGroup, setAgeGroup] = useState<AgeGroupId | null>(null);
+  const [programaId, setProgramaId] = useState<string>('');
+  const [temaElegido, setTemaElegido] = useState<string>('');
   const [mayorDificultad, setMayorDificultad] = useState<string>('Mantener la Atención');
   const [otraDificultad, setOtraDificultad] = useState('');
 
   // Paso 3: Horarios y modalidad
-  const [dia, setDia] = useState('Sábado');
-  const [jornada, setJornada] = useState(JORNADAS[0]);
+  const [dia, setDia] = useState('');
+  const [jornada, setJornada] = useState('');
   const [modalidad, setModalidad] = useState('Presencial');
 
   // Paso 4: Conclusión
@@ -206,26 +207,29 @@ export const FormularioRefuerzoEscolar: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedWaUrl, setSubmittedWaUrl] = useState<string | null>(null);
 
-  const currentAgeConfig = PROGRAMAS_POR_EDAD[ageGroup];
+  const currentAgeConfig = ageGroup ? PROGRAMAS_POR_EDAD[ageGroup] : null;
   const currentPrograma = useMemo(
     () =>
-      currentAgeConfig.programas.find((p) => p.id === programaId) ||
-      currentAgeConfig.programas[0],
+      currentAgeConfig && programaId
+        ? currentAgeConfig.programas.find((p) => p.id === programaId) || null
+        : null,
     [currentAgeConfig, programaId]
   );
 
   const handleAgeChange = (nextAge: AgeGroupId) => {
+    playBubblePop('soft');
     setAgeGroup(nextAge);
-    const firstProg = PROGRAMAS_POR_EDAD[nextAge].programas[0];
-    setProgramaId(firstProg.id);
-    setTemaElegido(firstProg.temas[0]);
+    setProgramaId('');
+    setTemaElegido('');
   };
 
   const handleProgramaChange = (nextProgId: string) => {
+    playBubblePop('soft');
     setProgramaId(nextProgId);
-    const found = currentAgeConfig.programas.find((p) => p.id === nextProgId);
-    if (found) setTemaElegido(found.temas[0]);
+    setTemaElegido('');
   };
+
+  const repListo = Boolean(nombreRep.trim() && telefono.trim());
 
   const validateStep1 = () => {
     if (!nombreRep.trim() || !telefono.trim() || !correo.trim() || !parentesco.trim() || !nombreNino.trim() || !fechaNac) {
@@ -255,17 +259,19 @@ export const FormularioRefuerzoEscolar: React.FC = () => {
         ? `Otro: ${otroMedio.trim()}`
         : comoConocio;
 
-    const tallerTitulo = `Refuerzo Escolar (${currentAgeConfig.label}) — ${currentPrograma.nombre}`;
+    const ageLabel = currentAgeConfig?.label || '4 a 12 años';
+    const progName = currentPrograma?.nombre || 'Refuerzo Escolar';
+    const tallerTitulo = `Refuerzo Escolar (${ageLabel}) — ${progName}`;
 
     const detalles = {
       tipo_formulario: 'refuerzo_escolar_arte',
       representante: nombreRep.trim(),
       parentesco: parentesco.trim(),
       fecha_nacimiento: fechaNac,
-      rango_edad: currentAgeConfig.label,
-      programa: currentPrograma.nombre,
+      rango_edad: ageLabel,
+      programa: progName,
       tema_reforzar: temaElegido,
-      mayor_dificultad: currentPrograma.incluyeDificultad ? dificultadFinal : null,
+      mayor_dificultad: currentPrograma?.incluyeDificultad ? dificultadFinal : null,
       dia_preferido: dia,
       jornada,
       modalidad,
@@ -288,8 +294,8 @@ export const FormularioRefuerzoEscolar: React.FC = () => {
 
       const waMsg = `Hola Mediagua Studio, completé el formulario de *Refuerzo Escolar Mediante el Arte*:
 • Representante: ${nombreRep.trim()} (${parentesco.trim()})
-• Estudiante: ${nombreNino.trim()} (${currentAgeConfig.label})
-• Programa: ${currentPrograma.nombre} — Tema: ${temaElegido}
+• Estudiante: ${nombreNino.trim()} (${ageLabel})
+• Programa: ${progName} — Tema: ${temaElegido}
 • Horario preferido: ${dia}, ${jornada} (${modalidad})
 • Autoriza fotos/videos: ${autorizaFotos}
 
@@ -326,9 +332,10 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
         </div>
         <p style={{ color: 'var(--ink-secondary)', lineHeight: 1.7, fontSize: '0.94rem' }}>
           Hemos guardado la ficha de <strong>{nombreNino}</strong> para el programa{' '}
-          <strong>{currentPrograma.nombre}</strong> ({currentAgeConfig.label}). Recuerda que el
-          pago se realiza mediante <strong>transferencia bancaria previa</strong> y debes enviar el
-          comprobante al WhatsApp de Mediagua Studio para validar la matrícula y reservar el cupo.
+          <strong>{currentPrograma?.nombre || 'Refuerzo Escolar'}</strong> (
+          {currentAgeConfig?.label || '4 a 12 años'}). Recuerda que el pago se realiza mediante{' '}
+          <strong>transferencia bancaria previa</strong> y debes enviar el comprobante al WhatsApp
+          de Mediagua Studio para validar la matrícula y reservar el cupo.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
           <a
@@ -396,9 +403,9 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
         ))}
       </div>
 
-      {/* PASO 1: DATOS DEL REPRESENTANTE Y ESTUDIANTE */}
+      {/* PASO 1: DATOS DEL REPRESENTANTE -> SE DESPLIEGAN DATOS DEL ESTUDIANTE */}
       {step === 1 && (
-        <div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.9rem' }}>
             <div className="form-group">
               <label className="form-label">Nombre del Representante *</label>
@@ -441,27 +448,41 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
                 placeholder="Madre, Padre, Tía, Tutor..."
               />
             </div>
-            <div className="form-group">
-              <label className="form-label">Nombre del Niñ@ *</label>
-              <input
-                className="form-input"
-                required
-                value={nombreNino}
-                onChange={(e) => setNombreNino(e.target.value)}
-                placeholder="Nombre del estudiante"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Fecha de Nacimiento del Niñ@ *</label>
-              <input
-                type="date"
-                className="form-input"
-                required
-                value={fechaNac}
-                onChange={(e) => setFechaNac(e.target.value)}
-              />
-            </div>
           </div>
+
+          {repListo && (
+            <div
+              className="wizard-progressive-block"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '0.9rem',
+                paddingTop: '0.85rem',
+                borderTop: '1px solid rgba(245, 242, 235, 0.1)',
+              }}
+            >
+              <div className="form-group">
+                <label className="form-label">Nombre del Niñ@ *</label>
+                <input
+                  className="form-input"
+                  required
+                  value={nombreNino}
+                  onChange={(e) => setNombreNino(e.target.value)}
+                  placeholder="Nombre del estudiante"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Fecha de Nacimiento del Niñ@ *</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  required
+                  value={fechaNac}
+                  onChange={(e) => setFechaNac(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -486,102 +507,114 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
             </div>
           </div>
 
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
-              {currentAgeConfig.preguntaPrograma} *
-            </label>
-            <div className="radio-chip-grid">
-              {currentAgeConfig.programas.map((prog) => (
-                <button
-                  key={prog.id}
-                  type="button"
-                  className={`radio-chip ${currentPrograma.id === prog.id ? 'active' : ''}`}
-                  onClick={() => handleProgramaChange(prog.id)}
-                >
-                  {prog.nombre}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Ficha pedagógica dinámica + video YouTube del programa seleccionado */}
-          <div className="programa-card-preview">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <span className="eyebrow">
-                {currentPrograma.nombre} · {currentAgeConfig.label}
-              </span>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: '#9be8e0', fontWeight: 600 }}>
-                  Objetivo Pedagógico
-                </div>
-                <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
-                  {currentPrograma.objetivo}
-                </p>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: '#9be8e0', fontWeight: 600 }}>
-                  Posible Proyecto Creador
-                </div>
-                <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
-                  {currentPrograma.proyectoCreador}
-                </p>
-              </div>
-            </div>
-
-            <iframe
-              className="programa-video-frame"
-              src={`https://www.youtube.com/embed/${currentPrograma.youtubeId}`}
-              title={`Video de referencia — ${currentPrograma.nombre}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
-
-          <div>
-            <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
-              {currentPrograma.preguntaTema} *
-            </label>
-            <div className="radio-chip-grid">
-              {currentPrograma.temas.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`radio-chip ${temaElegido === t ? 'active' : ''}`}
-                  onClick={() => setTemaElegido(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {currentPrograma.incluyeDificultad && (
-            <div>
+          {currentAgeConfig && (
+            <div className="wizard-progressive-block">
               <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
-                ¿Cuál considera que es la mayor dificultad de su hijo(a)? *
+                {currentAgeConfig.preguntaPrograma} *
               </label>
               <div className="radio-chip-grid">
-                {['Mantener la Atención', 'Resolver Problemas', 'Concentrarse', 'Otro'].map(
-                  (opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      className={`radio-chip ${mayorDificultad === opt ? 'active' : ''}`}
-                      onClick={() => setMayorDificultad(opt)}
-                    >
-                      {opt}
-                    </button>
-                  )
-                )}
+                {currentAgeConfig.programas.map((prog) => (
+                  <button
+                    key={prog.id}
+                    type="button"
+                    className={`radio-chip ${currentPrograma?.id === prog.id ? 'active' : ''}`}
+                    onClick={() => handleProgramaChange(prog.id)}
+                  >
+                    {prog.nombre}
+                  </button>
+                ))}
               </div>
-              {mayorDificultad === 'Otro' && (
-                <input
-                  className="form-input"
-                  style={{ marginTop: '0.6rem' }}
-                  placeholder="Especifique cuál dificultad..."
-                  value={otraDificultad}
-                  onChange={(e) => setOtraDificultad(e.target.value)}
+            </div>
+          )}
+
+          {/* Ficha pedagógica dinámica + video YouTube del programa seleccionado */}
+          {currentAgeConfig && currentPrograma && (
+            <div className="wizard-progressive-block" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div className="programa-card-preview">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <span className="eyebrow">
+                    {currentPrograma.nombre} · {currentAgeConfig.label}
+                  </span>
+                  <div>
+                    <div style={{ fontSize: '0.78rem', color: '#9be8e0', fontWeight: 600 }}>
+                      Objetivo Pedagógico
+                    </div>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
+                      {currentPrograma.objetivo}
+                    </p>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.78rem', color: '#9be8e0', fontWeight: 600 }}>
+                      Posible Proyecto Creador
+                    </div>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
+                      {currentPrograma.proyectoCreador}
+                    </p>
+                  </div>
+                </div>
+
+                <iframe
+                  className="programa-video-frame"
+                  src={`https://www.youtube.com/embed/${currentPrograma.youtubeId}`}
+                  title={`Video de referencia — ${currentPrograma.nombre}`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
                 />
+              </div>
+
+              <div>
+                <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                  {currentPrograma.preguntaTema} *
+                </label>
+                <div className="radio-chip-grid">
+                  {currentPrograma.temas.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`radio-chip ${temaElegido === t ? 'active' : ''}`}
+                      onClick={() => {
+                        playBubblePop('soft');
+                        setTemaElegido(t);
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {temaElegido && currentPrograma.incluyeDificultad && (
+                <div className="wizard-progressive-block">
+                  <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                    ¿Cuál considera que es la mayor dificultad de su hijo(a)? *
+                  </label>
+                  <div className="radio-chip-grid">
+                    {['Mantener la Atención', 'Resolver Problemas', 'Concentrarse', 'Otro'].map(
+                      (opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          className={`radio-chip ${mayorDificultad === opt ? 'active' : ''}`}
+                          onClick={() => {
+                            playBubblePop('soft');
+                            setMayorDificultad(opt);
+                          }}
+                        >
+                          {opt}
+                        </button>
+                      )
+                    )}
+                  </div>
+                  {mayorDificultad === 'Otro' && (
+                    <input
+                      className="form-input"
+                      style={{ marginTop: '0.6rem' }}
+                      placeholder="Especifique cuál dificultad..."
+                      value={otraDificultad}
+                      onChange={(e) => setOtraDificultad(e.target.value)}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -607,7 +640,10 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
                   key={d}
                   type="button"
                   className={`radio-chip ${dia === d ? 'active' : ''}`}
-                  onClick={() => setDia(d)}
+                  onClick={() => {
+                    playBubblePop('soft');
+                    setDia(d);
+                  }}
                 >
                   {d}
                 </button>
@@ -615,43 +651,56 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div>
-              <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Jornada *
-              </label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {JORNADAS.map((j) => (
-                  <button
-                    key={j}
-                    type="button"
-                    className={`radio-chip ${jornada === j ? 'active' : ''}`}
-                    onClick={() => setJornada(j)}
-                  >
-                    {j}
-                  </button>
-                ))}
+          {dia && (
+            <div
+              className="wizard-progressive-block"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}
+            >
+              <div>
+                <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                  Jornada *
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {JORNADAS.map((j) => (
+                    <button
+                      key={j}
+                      type="button"
+                      className={`radio-chip ${jornada === j ? 'active' : ''}`}
+                      onClick={() => {
+                        playBubblePop('soft');
+                        setJornada(j);
+                      }}
+                    >
+                      {j}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div>
-              <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
-                Modalidad *
-              </label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {MODALIDADES.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`radio-chip ${modalidad === m ? 'active' : ''}`}
-                    onClick={() => setModalidad(m)}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
+              {jornada && (
+                <div className="wizard-progressive-block">
+                  <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                    Modalidad *
+                  </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {MODALIDADES.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`radio-chip ${modalidad === m ? 'active' : ''}`}
+                        onClick={() => {
+                          playBubblePop('soft');
+                          setModalidad(m);
+                        }}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -762,6 +811,16 @@ Quedo atento para validar la matrícula y enviar el comprobante de transferencia
             className="btn btn-primary"
             onClick={() => {
               if (step === 1 && !validateStep1()) return;
+              if (step === 2 && (!ageGroup || !programaId || !temaElegido)) {
+                setErrorMsg('Selecciona la edad, el programa y el tema a reforzar para continuar.');
+                return;
+              }
+              if (step === 3 && (!dia || !jornada)) {
+                setErrorMsg('Selecciona el día y la jornada preferida para continuar.');
+                return;
+              }
+              setErrorMsg(null);
+              playBubblePop('soft');
               setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s));
             }}
           >

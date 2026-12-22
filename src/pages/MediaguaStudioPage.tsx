@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,6 +20,7 @@ import { RetratosGallery } from '../components/RetratosGallery';
 import { useSiteData } from '../context/SiteDataContext';
 import { MEDIAGUA_ESPACIO_IMAGENES } from '../data/mockData';
 import { formatUsd } from '../lib/supabase';
+import { playBubblePop } from '../utils/uiSound';
 
 function isVideoMedia(url: string): boolean {
   return /\.(mp4|webm|mov)$/i.test(url);
@@ -29,7 +31,7 @@ export const MediaguaStudioPage: React.FC = () => {
   const location = useLocation();
 
   const activeTalleres = talleres.filter((t) => t.activo);
-  const [formTab, setFormTab] = useState<'talleres' | 'refuerzo'>('talleres');
+  const [formTab, setFormTab] = useState<'talleres' | 'refuerzo' | null>(null);
   const [galleryIdx, setGalleryIdx] = useState<number | null>(null);
 
   const galeriaMediagua =
@@ -379,24 +381,34 @@ export const MediaguaStudioPage: React.FC = () => {
               <KineticText text="Formularios de Inscripción" variant="title" />
             </h2>
             <p style={{ color: 'var(--ink-secondary)', marginTop: '0.6rem', maxWidth: '68ch' }}>
-              Cada modalidad cuenta con su propio formulario independiente. Selecciona la modalidad
-              que deseas cursar:
+              Cada modalidad cuenta con su propio formulario desplegable paso a paso. Toca el botón
+              de la modalidad que te interesa para abrirlo:
             </p>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginTop: '1.35rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '1.35rem' }}>
               <button
                 type="button"
-                className={`filter-pill ${formTab === 'talleres' ? 'active' : ''}`}
-                onClick={() => setFormTab('talleres')}
+                className={`form-toggle-pill ${formTab === 'talleres' ? 'active' : ''}`}
+                aria-expanded={formTab === 'talleres'}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setFormTab((prev) => (prev === 'talleres' ? null : 'talleres'));
+                }}
               >
-                Talleres Artísticos de Dibujo y Pintura
+                <span>Talleres Artísticos de Dibujo y Pintura</span>
+                <ChevronDown size={17} className="form-toggle-chevron" />
               </button>
               <button
                 type="button"
-                className={`filter-pill ${formTab === 'refuerzo' ? 'active' : ''}`}
-                onClick={() => setFormTab('refuerzo')}
+                className={`form-toggle-pill ${formTab === 'refuerzo' ? 'active' : ''}`}
+                aria-expanded={formTab === 'refuerzo'}
+                onClick={() => {
+                  playBubblePop('soft');
+                  setFormTab((prev) => (prev === 'refuerzo' ? null : 'refuerzo'));
+                }}
               >
-                Refuerzo Escolar Mediante el Arte (4–12 años)
+                <span>Refuerzo Escolar Mediante el Arte (4–12 años)</span>
+                <ChevronDown size={17} className="form-toggle-chevron" />
               </button>
             </div>
 
@@ -418,10 +430,30 @@ export const MediaguaStudioPage: React.FC = () => {
             </div>
           </div>
 
-          {formTab === 'refuerzo' ? (
-            <FormularioRefuerzoEscolar />
-          ) : (
-            <FormularioTalleresArte />
+          {formTab === 'refuerzo' && (
+            <div className="wizard-progressive-block">
+              <FormularioRefuerzoEscolar />
+            </div>
+          )}
+          {formTab === 'talleres' && (
+            <div className="wizard-progressive-block">
+              <FormularioTalleresArte />
+            </div>
+          )}
+          {formTab === null && (
+            <p
+              style={{
+                fontSize: '0.9rem',
+                color: 'var(--ink-muted)',
+                padding: '1rem 1.2rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px dashed var(--border-subtle)',
+                background: 'rgba(245, 242, 235, 0.02)',
+              }}
+            >
+              Selecciona uno de los botones de arriba para desplegar el formulario de inscripción
+              correspondiente.
+            </p>
           )}
         </section>
 

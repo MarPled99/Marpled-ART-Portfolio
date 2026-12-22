@@ -68,19 +68,72 @@
   color: var(--ink-secondary);
   font-size: 0.86rem;
   text-align: left;
-  transition: all 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 .radio-chip:hover {
   border-color: var(--border-petrol);
   color: var(--ink-primary);
+  transform: translateY(-2px);
 }
 
 .radio-chip.active {
   border-color: var(--petrol-glow);
-  background: rgba(15, 61, 62, 0.55);
+  background: rgba(15, 61, 62, 0.45);
   color: var(--ink-primary);
   font-weight: 500;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.wizard-progressive-block {
+  animation: wizardReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wizardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.form-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.85rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(245, 242, 235, 0.04);
+  color: var(--ink-primary);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.form-toggle-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-petrol);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+.form-toggle-pill.active {
+  transform: translateY(-3px);
+  border-color: var(--petrol-glow);
+  background: rgba(15, 61, 62, 0.42);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
+}
+
+.form-toggle-chevron {
+  transition: transform 0.25s ease;
+}
+
+.form-toggle-pill.active .form-toggle-chevron {
+  transform: rotate(180deg);
 }
 
 @media (max-width: 780px) {
@@ -89,5 +142,9 @@
   }
   .programa-card-preview {
     grid-template-columns: 1fr;
+  }
+  .form-toggle-pill {
+    width: 100%;
+    justify-content: space-between;
   }
 }
