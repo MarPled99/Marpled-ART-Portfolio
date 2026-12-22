@@ -121,7 +121,16 @@ export const SiteDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setProyectos(proyectosRes.data as Proyecto[]);
       }
       if (!talleresRes.error && talleresRes.data && talleresRes.data.length > 0) {
-        setTalleres(talleresRes.data as TallerMediagua[]);
+        const dbTalleres = talleresRes.data as TallerMediagua[];
+        const hasRefuerzo = dbTalleres.some((t) =>
+          t.titulo.toLowerCase().includes('refuerzo')
+        );
+        const seedRefuerzo = INITIAL_TALLERES.find((t) =>
+          t.titulo.toLowerCase().includes('refuerzo')
+        );
+        setTalleres(
+          !hasRefuerzo && seedRefuerzo ? [...dbTalleres, seedRefuerzo] : dbTalleres
+        );
       }
       if (!configRes.error && configRes.data) {
         setConfig({ ...DEFAULT_CONFIG, ...(configRes.data as Partial<ConfiguracionSitio>) });

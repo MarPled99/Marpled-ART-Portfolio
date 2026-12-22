@@ -19,7 +19,7 @@ import { MediaguaLogo } from '../components/MediaguaLogo';
 import { RetratosGallery } from '../components/RetratosGallery';
 import { useSiteData } from '../context/SiteDataContext';
 import { MEDIAGUA_ESPACIO_IMAGENES } from '../data/mockData';
-import { formatUsd } from '../lib/supabase';
+import { buildWhatsAppUrl, formatUsd } from '../lib/supabase';
 import { playBubblePop } from '../utils/uiSound';
 
 function isVideoMedia(url: string): boolean {
@@ -30,7 +30,10 @@ export const MediaguaStudioPage: React.FC = () => {
   const { talleres, config } = useSiteData();
   const location = useLocation();
 
-  const activeTalleres = talleres.filter((t) => t.activo);
+  const orderedTalleres = [
+    ...talleres.filter((t) => t.activo),
+    ...talleres.filter((t) => !t.activo),
+  ];
   const [formTab, setFormTab] = useState<'talleres' | 'refuerzo' | null>(null);
   const [galleryIdx, setGalleryIdx] = useState<number | null>(null);
 
@@ -41,7 +44,8 @@ export const MediaguaStudioPage: React.FC = () => {
 
   useEffect(() => {
     if (location.hash) {
-      const el = document.querySelector(location.hash);
+      const cleanId = location.hash.replace(/^#/, '').split('?')[0].trim();
+      const el = cleanId ? document.getElementById(cleanId) : null;
       if (el) {
         setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
       }
@@ -261,25 +265,57 @@ export const MediaguaStudioPage: React.FC = () => {
               gap: '1.75rem',
             }}
           >
-            {activeTalleres.map((taller) => (
+            {orderedTalleres.map((taller) => {
+              const esVigente = taller.activo;
+              return (
               <article
                 key={taller.id}
                 style={{
                   borderRadius: 'var(--radius-lg)',
                   overflow: 'hidden',
                   background: 'rgba(12, 18, 18, 0.85)',
-                  border: '1px solid var(--border-subtle)',
+                  border: esVigente
+                    ? '1px solid var(--border-subtle)'
+                    : '1px solid rgba(245, 242, 235, 0.1)',
+                  opacity: esVigente ? 1 : 0.86,
                   display: 'flex',
                   flexDirection: 'column',
                 }}
               >
                 {taller.imagen && (
-                  <div style={{ aspectRatio: '16 / 10', overflow: 'hidden', background: '#050505' }}>
+                  <div style={{ position: 'relative', aspectRatio: '16 / 10', overflow: 'hidden', background: '#050505' }}>
                     <img
                       src={taller.imagen}
                       alt={taller.titulo}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        filter: esVigente ? 'none' : 'saturate(0.65) brightness(0.85)',
+                      }}
                     />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '0.75rem',
+                        left: '0.75rem',
+                        padding: '0.32rem 0.72rem',
+                        borderRadius: '999px',
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        letterSpacing: '0.03em',
+                        backdropFilter: 'blur(8px)',
+                        background: esVigente
+                          ? 'rgba(15, 61, 62, 0.88)'
+                          : 'rgba(30, 26, 22, 0.88)',
+                        color: esVigente ? '#9be8e0' : '#f3c68a',
+                        border: esVigente
+                          ? '1px solid rgba(46, 163, 153, 0.55)'
+                          : '1px solid rgba(243, 198, 138, 0.45)',
+                      }}
+                    >
+                      {esVigente ? 'Vigente · Abierto' : 'No vigente · Próxima temporada'}
+                    </span>
                   </div>
                 )}
 
@@ -292,10 +328,23 @@ export const MediaguaStudioPage: React.FC = () => {
                     flex: 1,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                    <span className="badge badge-disponible">
-                      {taller.cupos_disponibles} cupos disponibles
-                    </span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    {esVigente ? (
+                      <span className="badge badge-disponible">
+                        {taller.cupos_disponibles} cupos disponibles
+                      </span>
+                    ) : (
+                      <span
+                        className="badge"
+                        style={{
+                          background: 'rgba(243, 198, 138, 0.14)',
+                          color: '#f3c68a',
+                          border: '1px solid rgba(243, 198, 138, 0.35)',
+                        }}
+                      >
+                        No vigente · Fuera de temporada
+                      </span>
+                    )}
                     <span style={{ fontWeight: 600, color: '#9be8e0' }}>
                       {formatUsd(taller.precio)}
                     </span>
@@ -333,14 +382,29 @@ export const MediaguaStudioPage: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginTop: 'auto' }}>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ flex: 1 }}
-                      onClick={() => handleSelectTaller(taller.id, taller.titulo)}
-                    >
-                      Inscribirme
-                    </button>
+                    {esVigente ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ flex: 1 }}
+                        onClick={() => handleSelectTaller(taller.id, taller.titulo)}
+                      >
+                        Inscribirme
+                      </button>
+                    ) : (
+                      <a
+                        href={buildWhatsAppUrl(
+                          config.whatsapp_numero,
+                          `Hola Mediagua Studio, vi el taller "${taller.titulo}" (actualmente no vigente) y quisiera saber cuándo abre la próxima temporada.`
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-outline"
+                        style={{ flex: 1, borderColor: 'rgba(243, 198, 138, 0.4)', color: '#f3c68a' }}
+                      >
+                        Consultar próxima fecha
+                      </a>
+                    )}
                     {taller.brochure_url && (
                       <a
                         href={taller.brochure_url}
@@ -354,7 +418,8 @@ export const MediaguaStudioPage: React.FC = () => {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
 

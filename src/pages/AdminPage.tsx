@@ -420,6 +420,22 @@ export const AdminPage: React.FC = () => {
     notify('Venta confirmada y stock actualizado correctamente.');
   };
 
+  const handleEliminarPedido = async (pedido: PedidoObra) => {
+    if (!window.confirm(`¿Eliminar el pedido de "${pedido.obra_titulo}" (${pedido.nombre_cliente})?`)) {
+      return;
+    }
+    if (supabase) {
+      const { error } = await supabase.from('pedidos_obras').delete().eq('id', pedido.id);
+      if (error) {
+        return notify(`Error al eliminar pedido: ${error.message}`, true);
+      }
+      setPedidosLive((prev) => prev.filter((item) => item.id !== pedido.id));
+    } else {
+      setPedidosDemo((prev) => prev.filter((item) => item.id !== pedido.id));
+    }
+    notify('Pedido eliminado correctamente.');
+  };
+
   // --- CRUD TALLERES ---
   const handleSaveTaller = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1499,15 +1515,28 @@ export const AdminPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {p.estado_pedido === 'pendiente' && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', alignItems: 'center' }}>
+                    {p.estado_pedido === 'pendiente' && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleConfirmarVenta(p)}
+                      >
+                        <CheckCircle2 size={16} /> Confirmar venta
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn btn-primary"
-                      onClick={() => handleConfirmarVenta(p)}
+                      className="btn btn-outline"
+                      style={{
+                        borderColor: 'rgba(232, 118, 118, 0.45)',
+                        color: '#f09595',
+                      }}
+                      onClick={() => handleEliminarPedido(p)}
                     >
-                      <CheckCircle2 size={16} /> Confirmar venta
+                      <Trash2 size={16} /> Eliminar
                     </button>
-                  )}
+                  </div>
                 </div>
               ))
             )}
@@ -1601,14 +1630,32 @@ export const AdminPage: React.FC = () => {
                 folder="talleres"
               />
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', fontSize: '0.86rem' }}>
-                <input
-                  type="checkbox"
-                  checked={tallerForm.activo}
-                  onChange={(e) => setTallerForm({ ...tallerForm, activo: e.target.checked })}
-                />
-                Taller activo y visible en Mediagua Studio
-              </label>
+              <div className="form-group" style={{ marginBottom: '1.1rem' }}>
+                <label className="form-label">Estado de vigencia del taller</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginTop: '0.35rem' }}>
+                  <button
+                    type="button"
+                    className={`filter-pill ${tallerForm.activo ? 'active' : ''}`}
+                    style={{ textAlign: 'center', justifyContent: 'center' }}
+                    onClick={() => setTallerForm({ ...tallerForm, activo: true })}
+                  >
+                    Vigente · Abierto
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-pill ${!tallerForm.activo ? 'active' : ''}`}
+                    style={{ textAlign: 'center', justifyContent: 'center' }}
+                    onClick={() => setTallerForm({ ...tallerForm, activo: false })}
+                  >
+                    No vigente (Temporada)
+                  </button>
+                </div>
+                <p style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: '0.4rem' }}>
+                  {tallerForm.activo
+                    ? 'Se muestra abierto con botón "Inscribirme" en Mediagua Studio.'
+                    : 'Sigue visible en Mediagua Studio pero con la burbuja "No vigente · Próxima temporada".'}
+                </p>
+              </div>
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
                 <Save size={16} /> Guardar Taller
@@ -1631,8 +1678,30 @@ export const AdminPage: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 500 }}>{t.titulo}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 500 }}>{t.titulo}</span>
+                      <span
+                        className="badge"
+                        style={
+                          t.activo
+                            ? {
+                                background: 'rgba(46, 163, 153, 0.16)',
+                                color: '#9be8e0',
+                                border: '1px solid rgba(46, 163, 153, 0.4)',
+                                fontSize: '0.7rem',
+                              }
+                            : {
+                                background: 'rgba(243, 198, 138, 0.14)',
+                                color: '#f3c68a',
+                                border: '1px solid rgba(243, 198, 138, 0.35)',
+                                fontSize: '0.7rem',
+                              }
+                        }
+                      >
+                        {t.activo ? 'Vigente' : 'No vigente'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
                       {formatUsd(t.precio)} · {t.cupos_disponibles} cupos · {t.horario}
                     </div>
                   </div>

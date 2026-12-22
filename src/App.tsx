@@ -42,6 +42,7 @@ export const App: React.FC = () => {
           <Route path="/servicios" element={<ServiciosPage />} />
           <Route path="/biografia" element={<BiografiaPage />} />
           <Route path="/mediagua-studio" element={<MediaguaStudioPage />} />
+          <Route path="/mediagua-studio/*" element={<MediaguaStudioPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>

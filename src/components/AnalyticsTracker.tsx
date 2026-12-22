@@ -68,7 +68,16 @@ function resolveLocation(): Promise<string> {
 
 function isOwnerDevice(): boolean {
   try {
-    return window.localStorage.getItem(OWNER_FLAG_KEY) === '1';
+    if (typeof window === 'undefined') return false;
+    if (
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+    ) {
+      return true;
+    }
+    if (window.localStorage.getItem(OWNER_FLAG_KEY) === '1') return true;
+    if (document.cookie.includes(`${OWNER_FLAG_KEY}=1`)) return true;
+    return false;
   } catch {
     return false;
   }
@@ -77,6 +86,7 @@ function isOwnerDevice(): boolean {
 function markOwnerDevice(): void {
   try {
     window.localStorage.setItem(OWNER_FLAG_KEY, '1');
+    document.cookie = `${OWNER_FLAG_KEY}=1; max-age=31536000; path=/; SameSite=Lax`;
   } catch {
     // ignorar si localStorage no está disponible
   }
@@ -162,6 +172,13 @@ async function recordEvent(payload: {
 }): Promise<void> {
   if (!supabase) return;
   try {
+    if (isOwnerDevice() || window.location.pathname.startsWith('/admin')) return;
+    // Verificar sesión activa ANTES de insertar para evitar condición de carrera al cargar la página
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session) {
+      markOwnerDevice();
+      return;
+    }
     const ubicacion = await resolveLocation();
     await supabase.from('eventos_analitica').insert({
       session_id: getSessionId(),
@@ -186,8 +203,17 @@ export const AnalyticsTracker: React.FC = () => {
   const lastClickRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 });
   const isAdminRef = useRef<boolean>(isOwnerDevice());
 
-  // Detectar si el usuario es el administrador autenticado en Supabase y recordarlo en este navegador
+  // Detectar si el usuario es el administrador (sesión Supabase, /admin o parámetro ?marpled_owner=1)
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('marpled_owner') === '1' || window.location.pathname.startsWith('/admin')) {
+        isAdminRef.current = true;
+        markOwnerDevice();
+      }
+    } catch {
+      // ignore
+    }
     if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
@@ -204,7 +230,7 @@ export const AnalyticsTracker: React.FC = () => {
       }
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [location.pathname, location.search]);
 
   // 1. Registrar cada cambio de página/sección (excluyendo al dueño y /admin)
   useEffect(() => {
