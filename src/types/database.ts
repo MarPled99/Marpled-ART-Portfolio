@@ -126,6 +126,17 @@ export interface ConfiguracionSitio {
   tiktok_url: string;
 }
 
+export interface EventoAnalitica {
+  id: string;
+  session_id: string;
+  tipo: 'pageview' | 'click';
+  ruta: string;
+  elemento: string;
+  dispositivo: 'mobile' | 'desktop';
+  referrer: string;
+  created_at: string;
+}
+
 export interface SpiralItem {
   id: string;
   type: 'obra' | 'proyecto';

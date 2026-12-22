@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { Footer } from './components/Footer';
 import { IntroFirma } from './components/IntroFirma';
 import { Navbar } from './components/Navbar';
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <IntroFirma />
         <ScrollToTop />
+        <AnalyticsTracker />
         <Navbar />
         <Routes>
           <Route path="/" element={<HomePage />} />

@@ -9,12 +9,14 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { AnalyticsDashboard } from '../components/admin/AnalyticsDashboard';
 import { ImageSourceField } from '../components/admin/ImageSourceField';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl, formatUsd, isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   CategoriaObra,
   ConfiguracionSitio,
+  EventoAnalitica,
   InscripcionTaller,
   Obra,
   PedidoObra,
@@ -37,6 +39,7 @@ type AdminTab =
   | 'talleres'
   | 'inscripciones'
   | 'proyectos'
+  | 'analiticas'
   | 'configuracion';
 
 const EMPTY_OBRA: Omit<Obra, 'id'> = {
@@ -115,9 +118,12 @@ export const AdminPage: React.FC = () => {
   const [statusIsError, setStatusIsError] = useState<boolean>(false);
   const [savingObra, setSavingObra] = useState<boolean>(false);
 
-  // Pedidos e inscripciones desde Supabase (o demo)
+  // Pedidos, inscripciones y analíticas desde Supabase (o demo)
   const [pedidosLive, setPedidosLive] = useState<PedidoObra[]>([]);
   const [inscripcionesLive, setInscripcionesLive] = useState<InscripcionTaller[]>([]);
+  const [eventosAnalitica, setEventosAnalitica] = useState<EventoAnalitica[]>([]);
+  const [loadingAnalitica, setLoadingAnalitica] = useState<boolean>(false);
+  const [analiticaError, setAnaliticaError] = useState<string | null>(null);
 
   // Formularios
   const [adminObraFilter, setAdminObraFilter] = useState<'todas' | CategoriaObra>('todas');
@@ -155,14 +161,29 @@ export const AdminPage: React.FC = () => {
 
   const loadAdminRecords = useCallback(async () => {
     if (!supabase || !session) return;
-    const [pedRes, inscRes] = await Promise.all([
+    setLoadingAnalitica(true);
+    setAnaliticaError(null);
+    const [pedRes, inscRes, anaRes] = await Promise.all([
       supabase.from('pedidos_obras').select('*').order('fecha', { ascending: false }),
       supabase.from('inscripciones_talleres').select('*').order('fecha', { ascending: false }),
+      supabase
+        .from('eventos_analitica')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1000),
     ]);
     if (!pedRes.error && pedRes.data) setPedidosLive(pedRes.data as PedidoObra[]);
     if (!inscRes.error && inscRes.data) {
       setInscripcionesLive(inscRes.data as InscripcionTaller[]);
     }
+    if (anaRes.error) {
+      setAnaliticaError(
+        `Aún no se encuentra la tabla "eventos_analitica" en Supabase (${anaRes.error.message}). Ejecuta el bloque SQL de analíticas una sola vez en Supabase SQL Editor.`
+      );
+    } else if (anaRes.data) {
+      setEventosAnalitica(anaRes.data as EventoAnalitica[]);
+    }
+    setLoadingAnalitica(false);
   }, [session]);
 
   useEffect(() => {
@@ -650,6 +671,7 @@ export const AdminPage: React.FC = () => {
               ['talleres', `Talleres (${talleres.length})`],
               ['inscripciones', `Inscripciones (${inscripciones.length})`],
               ['proyectos', `Proyectos (${proyectos.length})`],
+              ['analiticas', `Tráfico y Clics (${eventosAnalitica.length})`],
               ['configuracion', 'Configuración & Audio'],
             ] as [AdminTab, string][]
           ).map(([key, label]) => (
@@ -1939,6 +1961,16 @@ export const AdminPage: React.FC = () => {
               <Save size={16} /> Guardar Configuración
             </button>
           </form>
+        )}
+
+        {/* TAB 7: ANALÍTICAS DE TRÁFICO Y CLICS */}
+        {activeTab === 'analiticas' && (
+          <AnalyticsDashboard
+            eventos={eventosAnalitica}
+            loading={loadingAnalitica}
+            errorMsg={analiticaError}
+            onRefresh={() => void loadAdminRecords()}
+          />
         )}
       </div>
 
