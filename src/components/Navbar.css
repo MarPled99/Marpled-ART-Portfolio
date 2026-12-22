@@ -45,6 +45,26 @@
   transition: transform 0.25s var(--ease-out);
 }
 
+.brand-mediagua-seal {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f5f2eb;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(46, 163, 153, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.brand-logo--mediagua img {
+  height: 100%;
+  width: 100%;
+  filter: none;
+}
+
 .brand-logo:hover img {
   transform: scale(1.06);
 }

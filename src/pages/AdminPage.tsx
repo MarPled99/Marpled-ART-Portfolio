@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AnalyticsDashboard } from '../components/admin/AnalyticsDashboard';
 import { ImageSourceField } from '../components/admin/ImageSourceField';
+import { MediaguaGalleryAdmin } from '../components/admin/MediaguaGalleryAdmin';
 import { ServiciosAdminPanel } from '../components/admin/ServiciosAdminPanel';
 import { useSiteData } from '../context/SiteDataContext';
 import { buildWhatsAppUrl, formatUsd, isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -1460,6 +1461,7 @@ export const AdminPage: React.FC = () => {
 
         {/* TAB 3: TALLERES */}
         {activeTab === 'talleres' && (
+          <div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: '2rem' }} className="admin-grid">
             <form
               onSubmit={handleSaveTaller}
@@ -1594,6 +1596,16 @@ export const AdminPage: React.FC = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          <MediaguaGalleryAdmin
+            config={config}
+            onConfigUpdated={(nextCfg) => setConfigLocal(nextCfg)}
+            onStatus={(msg, isErr) => {
+              setStatusMsg(msg);
+              setStatusIsError(Boolean(isErr));
+            }}
+          />
           </div>
         )}
 

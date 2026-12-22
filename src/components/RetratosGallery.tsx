@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, ZoomIn } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Film, Maximize2, Pause, Play, ZoomIn } from 'lucide-react';
 import {
   playBubblePop,
   startGalleryHoverAmbience,
   stopGalleryHoverAmbience,
 } from '../utils/uiSound';
 import './RetratosGallery.css';
+
+function isVideoMedia(url: string): boolean {
+  return /\.(mp4|webm|mov)$/i.test(url);
+}
 
 interface RetratosGalleryProps {
   imagenes: string[];
@@ -45,6 +49,7 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
 
   const safeIdx = activeIdx % total;
   const activeUrl = imagenes[safeIdx];
+  const activeIsVideo = isVideoMedia(activeUrl);
 
   const handlePrev = () => {
     playBubblePop('soft');
@@ -98,38 +103,56 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
     >
       {/* Escena principal grande con jerarquía visual */}
       <div className="retratos-stage">
-        <img
-          src={activeUrl}
-          alt=""
-          aria-hidden="true"
-          className="retratos-stage-ambient"
-        />
+        {!activeIsVideo && (
+          <img
+            src={activeUrl}
+            alt=""
+            aria-hidden="true"
+            className="retratos-stage-ambient"
+          />
+        )}
 
         <button
           type="button"
-          className={`retratos-stage-trigger ${zoomActive ? 'zooming' : ''}`}
+          className={`retratos-stage-trigger ${zoomActive && !activeIsVideo ? 'zooming' : ''}`}
           onClick={() => onOpenLightbox(activeUrl)}
-          onMouseEnter={handleStageMouseEnter}
-          onMouseMove={handleStageMouseMove}
+          onMouseEnter={activeIsVideo ? undefined : handleStageMouseEnter}
+          onMouseMove={activeIsVideo ? undefined : handleStageMouseMove}
           onMouseLeave={handleStageMouseLeave}
           aria-label={`Ampliar ${label.toLowerCase()} ${safeIdx + 1} de ${total}`}
         >
-          <img
-            key={activeUrl}
-            src={activeUrl}
-            alt={`${label} ${safeIdx + 1}`}
-            className="retratos-stage-img"
-            style={
-              zoomActive
-                ? {
-                    transform: 'scale(1.85)',
-                    transformOrigin: `${zoomPos.x.toFixed(1)}% ${zoomPos.y.toFixed(1)}%`,
-                  }
-                : undefined
-            }
-          />
+          {activeIsVideo ? (
+            <video
+              key={activeUrl}
+              src={activeUrl}
+              muted
+              autoPlay
+              loop
+              playsInline
+              className="retratos-stage-img"
+            />
+          ) : (
+            <img
+              key={activeUrl}
+              src={activeUrl}
+              alt={`${label} ${safeIdx + 1}`}
+              className="retratos-stage-img"
+              style={
+                zoomActive
+                  ? {
+                      transform: 'scale(1.85)',
+                      transformOrigin: `${zoomPos.x.toFixed(1)}% ${zoomPos.y.toFixed(1)}%`,
+                    }
+                  : undefined
+              }
+            />
+          )}
           <span className="retratos-expand-hint">
-            {zoomActive ? (
+            {activeIsVideo ? (
+              <>
+                <Film size={14} /> Video · Clic para ver con audio
+              </>
+            ) : zoomActive ? (
               <>
                 <ZoomIn size={14} /> Zoom detalle · Clic para pantalla completa
               </>
@@ -194,7 +217,17 @@ export const RetratosGallery: React.FC<RetratosGalleryProps> = ({
               }}
               aria-label={`Ver ${label.toLowerCase()} ${idx + 1}`}
             >
-              <img src={url} alt={`Miniatura retrato ${idx + 1}`} loading="lazy" />
+              {isVideoMedia(url) ? (
+                <video
+                  src={url}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <img src={url} alt={`Miniatura ${label.toLowerCase()} ${idx + 1}`} loading="lazy" />
+              )}
             </button>
           ))}
         </div>

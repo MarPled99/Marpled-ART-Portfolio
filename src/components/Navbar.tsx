@@ -13,6 +13,7 @@ import { useSiteData } from '../context/SiteDataContext';
 import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { buildWhatsAppUrl } from '../lib/supabase';
 import { playBubblePop } from '../utils/uiSound';
+import { MediaguaLogo } from './MediaguaLogo';
 import './Navbar.css';
 
 const TikTokIcon: React.FC<{ size?: number }> = ({ size = 18 }) => (
@@ -98,12 +99,25 @@ export const Navbar: React.FC = () => {
     <>
       <header className="site-header" ref={headerRef}>
         <div className="header-inner">
-          {/* 1. Logo MarPled + botón menú móvil junto al logo en la cápsula flotante */}
+          {/* 1. Logo dinámico: Mediagua Studio en /mediagua-studio, MarPled en el resto del sitio */}
           <div className="brand-cluster">
-            <Link to="/" className="brand-logo" aria-label="MarPled Inicio">
-              <img src="/assets/identidad/logo-marpledart.svg" alt="Logo MarPled" />
-              <span className="brand-name">MarPled</span>
-            </Link>
+            {location.pathname.startsWith('/mediagua-studio') ? (
+              <Link
+                to="/mediagua-studio#sobre-el-estudio"
+                className="brand-logo brand-logo--mediagua"
+                aria-label="Mediagua Studio Inicio"
+              >
+                <span className="brand-mediagua-seal">
+                  <MediaguaLogo style={{ width: '100%', height: '100%' }} />
+                </span>
+                <span className="brand-name">Mediagua</span>
+              </Link>
+            ) : (
+              <Link to="/" className="brand-logo" aria-label="MarPled Inicio">
+                <img src="/assets/identidad/logo-marpledart.svg" alt="Logo MarPled" />
+                <span className="brand-name">MarPled</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -281,6 +295,9 @@ export const Navbar: React.FC = () => {
               </button>
               {openMenu === 'mediagua' && (
                 <div className="nav-dropdown">
+                  <Link to="/mediagua-studio#sobre-el-estudio" className="nav-dropdown-link">
+                    Sobre el estudio
+                  </Link>
                   <Link to="/mediagua-studio#cursos" className="nav-dropdown-link">
                     Cursos y Talleres
                   </Link>
@@ -514,6 +531,13 @@ export const Navbar: React.FC = () => {
               </button>
               {mobileSubmenu === 'mediagua' && (
                 <div className="mobile-accordion-panel">
+                  <Link
+                    to="/mediagua-studio#sobre-el-estudio"
+                    className="mobile-sublink"
+                    onClick={() => playBubblePop('soft')}
+                  >
+                    Sobre el estudio
+                  </Link>
                   <Link to="/mediagua-studio#cursos" className="mobile-sublink" onClick={() => playBubblePop('soft')}>
                     Cursos y Talleres
                   </Link>

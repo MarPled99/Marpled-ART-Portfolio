@@ -8,9 +8,9 @@
 	.st2{display:inline;}
 	.st3{display:inline;clip-path:url(#SVGID_00000024689944679380589440000007719688323975081885_);}
 	.st4{display:inline;stroke:#000000;stroke-width:5;stroke-miterlimit:10;}
-	.st5{font-family:'BebasNeue-Regular';}
+	.st5{font-family:'Bebas Neue','BebasNeue-Regular',sans-serif;font-weight:400;}
 	.st6{font-size:378.6797px;}
-	.st7{font-family:'Montserrat-Bold';}
+	.st7{font-family:'Montserrat','Montserrat-Bold',sans-serif;font-weight:700;}
 	.st8{font-size:159.2991px;}
 	.st9{fill:#FFFFFF;}
 	.st10{font-size:197.7424px;}

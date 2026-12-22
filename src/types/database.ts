@@ -124,6 +124,7 @@ export interface ConfiguracionSitio {
   drive_url: string;
   instagram_url: string;
   tiktok_url: string;
+  mediagua_galeria?: string[];
 }
 
 export interface EventoAnalitica {

@@ -8,13 +8,14 @@ import {
   Clock,
   ExternalLink,
   FileText,
-  Film,
   MapPin,
   X,
 } from 'lucide-react';
 import { FormularioRefuerzoEscolar } from '../components/FormularioRefuerzoEscolar';
 import { FormularioTalleresArte } from '../components/FormularioTalleresArte';
 import { KineticText } from '../components/KineticText';
+import { MediaguaLogo } from '../components/MediaguaLogo';
+import { RetratosGallery } from '../components/RetratosGallery';
 import { useSiteData } from '../context/SiteDataContext';
 import { MEDIAGUA_ESPACIO_IMAGENES } from '../data/mockData';
 import { formatUsd } from '../lib/supabase';
@@ -30,6 +31,11 @@ export const MediaguaStudioPage: React.FC = () => {
   const activeTalleres = talleres.filter((t) => t.activo);
   const [formTab, setFormTab] = useState<'talleres' | 'refuerzo'>('talleres');
   const [galleryIdx, setGalleryIdx] = useState<number | null>(null);
+
+  const galeriaMediagua =
+    config.mediagua_galeria && config.mediagua_galeria.length > 0
+      ? config.mediagua_galeria
+      : MEDIAGUA_ESPACIO_IMAGENES;
 
   useEffect(() => {
     if (location.hash) {
@@ -53,7 +59,9 @@ export const MediaguaStudioPage: React.FC = () => {
       <div className="container">
         {/* Hero Mediagua Studio: Logo SVG oficial grande y centrado + Historia, Misión y Visión */}
         <section
+          id="sobre-el-estudio"
           style={{
+            scrollMarginTop: '96px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -67,17 +75,24 @@ export const MediaguaStudioPage: React.FC = () => {
             marginBottom: '3rem',
           }}
         >
-          {/* Logo SVG original sin alterar desde /assets/identidad/logo-mediaguastudio.svg */}
-          <img
-            src="/assets/identidad/logo-mediaguastudio.svg"
-            alt="Logo oficial Mediagua Studio"
+          {/* Logo SVG original fiel de Identidad sobre sello circular claro para contraste exacto */}
+          <div
             style={{
-              width: 'clamp(230px, 30vw, 320px)',
-              height: 'auto',
-              objectFit: 'contain',
-              display: 'block',
+              width: 'clamp(210px, 28vw, 290px)',
+              height: 'clamp(210px, 28vw, 290px)',
+              borderRadius: '50%',
+              background: '#f5f2eb',
+              padding: '12px',
+              boxShadow: '0 22px 58px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(46, 163, 153, 0.4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
             }}
-          />
+            aria-label="Logo oficial Mediagua Studio"
+          >
+            <MediaguaLogo style={{ width: '100%', height: '100%' }} />
+          </div>
 
           <div style={{ maxWidth: '72ch' }}>
             <span className="eyebrow">
@@ -410,75 +425,35 @@ export const MediaguaStudioPage: React.FC = () => {
           )}
         </section>
 
-        {/* Galería interactiva completa del espacio y talleres (abrir uno por uno) */}
+        {/* Galería interactiva destacada (automática, con flechas, swipe y zoom) */}
         <section>
           <span className="eyebrow">
             <KineticText text="El Espacio y Los Talleres" variant="subtitle" />
           </span>
           <h2 style={{ fontSize: '1.7rem', fontWeight: 400, marginTop: '0.4rem', marginBottom: '0.5rem' }}>
             <KineticText
-              text={`Galería de Mediagua Studio (${MEDIAGUA_ESPACIO_IMAGENES.length} registros)`}
+              text={`Galería de Mediagua Studio (${galeriaMediagua.length} registros)`}
               variant="title"
             />
           </h2>
           <p style={{ color: 'var(--ink-secondary)', fontSize: '0.92rem', marginBottom: '1.35rem' }}>
-            Haz clic en cualquier fotografía o video para abrir la galería y recorrerla uno por uno.
+            Recorre las fotografías y videos del estudio de forma automática, con las flechas o
+            haciendo clic en la imagen principal para ampliarla.
           </p>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-              gap: '1rem',
+          <RetratosGallery
+            imagenes={galeriaMediagua}
+            label="Mediagua Studio"
+            onOpenLightbox={(url) => {
+              const found = galeriaMediagua.indexOf(url);
+              setGalleryIdx(found >= 0 ? found : 0);
             }}
-          >
-            {MEDIAGUA_ESPACIO_IMAGENES.map((mediaUrl, i) => (
-              <button
-                key={`${mediaUrl}-${i}`}
-                type="button"
-                onClick={() => setGalleryIdx(i)}
-                style={{
-                  position: 'relative',
-                  borderRadius: 'var(--radius-md)',
-                  overflow: 'hidden',
-                  border: '1px solid var(--border-subtle)',
-                  aspectRatio: '4 / 3',
-                  background: '#050505',
-                  padding: 0,
-                }}
-              >
-                {isVideoMedia(mediaUrl) ? (
-                  <>
-                    <video
-                      src={mediaUrl}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                    <span
-                      className="badge badge-disponible"
-                      style={{ position: 'absolute', bottom: '0.6rem', left: '0.6rem' }}
-                    >
-                      <Film size={12} /> Video
-                    </span>
-                  </>
-                ) : (
-                  <img
-                    src={mediaUrl}
-                    alt={`Mediagua Studio registro ${i + 1}`}
-                    loading="lazy"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                )}
-              </button>
-            ))}
-          </div>
+          />
         </section>
       </div>
 
       {/* Lightbox interactivo uno por uno */}
-      {galleryIdx !== null && MEDIAGUA_ESPACIO_IMAGENES[galleryIdx] && (
+      {galleryIdx !== null && galeriaMediagua[galleryIdx] && (
         <div className="modal-backdrop" onClick={() => setGalleryIdx(null)}>
           <div
             style={{
@@ -497,8 +472,7 @@ export const MediaguaStudioPage: React.FC = () => {
               onClick={() =>
                 setGalleryIdx((prev) =>
                   prev !== null
-                    ? (prev - 1 + MEDIAGUA_ESPACIO_IMAGENES.length) %
-                      MEDIAGUA_ESPACIO_IMAGENES.length
+                    ? (prev - 1 + galeriaMediagua.length) % galeriaMediagua.length
                     : 0
                 )
               }
@@ -521,7 +495,7 @@ export const MediaguaStudioPage: React.FC = () => {
                 }}
               >
                 <span style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                  Mediagua Studio · {galleryIdx + 1} / {MEDIAGUA_ESPACIO_IMAGENES.length}
+                  Mediagua Studio · {galleryIdx + 1} / {galeriaMediagua.length}
                 </span>
                 <button
                   type="button"
@@ -533,9 +507,9 @@ export const MediaguaStudioPage: React.FC = () => {
                 </button>
               </div>
 
-              {isVideoMedia(MEDIAGUA_ESPACIO_IMAGENES[galleryIdx]) ? (
+              {isVideoMedia(galeriaMediagua[galleryIdx]) ? (
                 <video
-                  src={MEDIAGUA_ESPACIO_IMAGENES[galleryIdx]}
+                  src={galeriaMediagua[galleryIdx]}
                   controls
                   autoPlay
                   playsInline
@@ -548,7 +522,7 @@ export const MediaguaStudioPage: React.FC = () => {
                 />
               ) : (
                 <img
-                  src={MEDIAGUA_ESPACIO_IMAGENES[galleryIdx]}
+                  src={galeriaMediagua[galleryIdx]}
                   alt={`Mediagua Studio ${galleryIdx + 1}`}
                   style={{
                     maxWidth: '80vw',
@@ -565,7 +539,7 @@ export const MediaguaStudioPage: React.FC = () => {
               className="btn btn-outline"
               onClick={() =>
                 setGalleryIdx((prev) =>
-                  prev !== null ? (prev + 1) % MEDIAGUA_ESPACIO_IMAGENES.length : 0
+                  prev !== null ? (prev + 1) % galeriaMediagua.length : 0
                 )
               }
               aria-label="Siguiente"

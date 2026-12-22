@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import gsap from 'gsap';
+import { MediaguaLogo } from './MediaguaLogo';
 import './IntroFirma.css';
 
 const INTRO_STORAGE_KEY = 'marpled_intro_seen';
+const MEDIAGUA_INTRO_STORAGE_KEY = 'marpled_mediagua_intro_seen';
 export const REPLAY_INTRO_EVENT = 'marpled:replay-intro';
 
 interface ParsedLogoSvg {
@@ -11,9 +14,15 @@ interface ParsedLogoSvg {
 }
 
 export const IntroFirma: React.FC = () => {
+  const location = useLocation();
+  const isMediaguaRoute = location.pathname.startsWith('/mediagua-studio');
+  const [introMode, setIntroMode] = useState<'marpled' | 'mediagua'>(() =>
+    isMediaguaRoute ? 'mediagua' : 'marpled'
+  );
   const [visible, setVisible] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1';
+      const key = isMediaguaRoute ? MEDIAGUA_INTRO_STORAGE_KEY : INTRO_STORAGE_KEY;
+      return sessionStorage.getItem(key) !== '1';
     } catch {
       return true;
     }
@@ -25,6 +34,7 @@ export const IntroFirma: React.FC = () => {
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+  const isMediaguaEntry = introMode === 'mediagua';
 
   const cleanup = useCallback(() => {
     if (tlRef.current) {
@@ -40,7 +50,9 @@ export const IntroFirma: React.FC = () => {
   const finishIntro = useCallback(() => {
     cleanup();
     try {
-      sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+      const key =
+        introMode === 'mediagua' ? MEDIAGUA_INTRO_STORAGE_KEY : INTRO_STORAGE_KEY;
+      sessionStorage.setItem(key, '1');
     } catch {
       // ignore storage errors
     }
@@ -50,20 +62,35 @@ export const IntroFirma: React.FC = () => {
       setExiting(false);
       window.dispatchEvent(new CustomEvent('marpled:intro-finished'));
     }, 980);
-  }, [cleanup]);
+  }, [cleanup, introMode]);
 
-  // En móviles usar revelado GPU directo (60fps sin sobrecargar CPU con 19 clipPaths)
+  // Al navegar hacia /mediagua-studio desde MarPled (o al entrar directo), reproducir la intro de Mediagua Studio
   useEffect(() => {
-    if (!visible || !isMobile) return;
+    if (!isMediaguaRoute) return;
+    try {
+      if (sessionStorage.getItem(MEDIAGUA_INTRO_STORAGE_KEY) === '1') return;
+    } catch {
+      // continuar
+    }
+    cleanup();
+    setIntroMode('mediagua');
+    setExiting(false);
+    setVisible(true);
+    setRunKey((k) => k + 1);
+  }, [isMediaguaRoute, cleanup]);
+
+  // En móviles o al entrar directo a /mediagua-studio usar revelado GPU fluido
+  useEffect(() => {
+    if (!visible || (!isMobile && !isMediaguaEntry)) return;
     const autoEnd = window.setTimeout(() => {
       finishIntro();
     }, 1850);
     return () => window.clearTimeout(autoEnd);
-  }, [visible, isMobile, runKey, finishIntro]);
+  }, [visible, isMobile, isMediaguaEntry, runKey, finishIntro]);
 
-  // Cargar los 19 trazos vectoriales solo en escritorio
+  // Cargar los 19 trazos vectoriales solo en escritorio fuera de /mediagua-studio
   useEffect(() => {
-    if (isMobile) return;
+    if (isMobile || isMediaguaEntry) return;
     let cancelled = false;
     fetch('/assets/identidad/logo-marpledart.svg')
       .then((res) => res.text())
@@ -91,6 +118,7 @@ export const IntroFirma: React.FC = () => {
   useEffect(() => {
     const handleReplay = () => {
       cleanup();
+      setIntroMode(window.location.pathname.startsWith('/mediagua-studio') ? 'mediagua' : 'marpled');
       setExiting(false);
       setVisible(true);
       setRunKey((k) => k + 1);
@@ -101,7 +129,7 @@ export const IntroFirma: React.FC = () => {
 
   // Animación fluida a 60fps con GSAP en escritorio
   useEffect(() => {
-    if (!visible || isMobile || !logoData || logoData.paths.length === 0) return;
+    if (!visible || isMobile || isMediaguaEntry || !logoData || logoData.paths.length === 0) return;
     const svg = svgRef.current;
     if (!svg) return;
 
@@ -171,10 +199,33 @@ export const IntroFirma: React.FC = () => {
     <div
       className={`intro-firma ${exiting ? 'is-exiting' : ''}`}
       role="dialog"
-      aria-label="Introducción animada del logo MarPled"
+      aria-label={
+        isMediaguaEntry
+          ? 'Introducción animada del logo Mediagua Studio'
+          : 'Introducción animada del logo MarPled'
+      }
     >
       <div className="intro-firma-inner">
-        {isMobile ? (
+        {isMediaguaEntry ? (
+          <div
+            key={runKey}
+            className="intro-mobile-logo"
+            style={{
+              width: 'min(64vw, 340px)',
+              height: 'min(64vw, 340px)',
+              borderRadius: '50%',
+              background: '#f5f2eb',
+              padding: '14px',
+              boxShadow: '0 26px 70px rgba(0, 0, 0, 0.78), 0 0 0 2px rgba(46, 163, 153, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              filter: 'none',
+            }}
+          >
+            <MediaguaLogo style={{ width: '100%', height: '100%' }} />
+          </div>
+        ) : isMobile ? (
           <img
             key={runKey}
             src="/assets/identidad/logo-marpledart.svg"
@@ -215,7 +266,9 @@ export const IntroFirma: React.FC = () => {
         )}
 
         <span className="intro-firma-subtitle">
-          Marco Pilaguano · Mar Pled Arte
+          {isMediaguaEntry
+            ? 'Mediagua Studio · Valle del Sur, Quito'
+            : 'Marco Pilaguano · Mar Pled Arte'}
         </span>
       </div>
 
